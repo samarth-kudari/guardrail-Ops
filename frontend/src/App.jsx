@@ -336,7 +336,9 @@ export default function App() {
               ) : (
                 <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
               )}
-              <span className="hidden sm:inline">{voiceEnabled ? 'Voice On' : 'Muted'}</span>
+              <span className="hidden sm:inline">
+                {voiceEnabled ? copy.voiceOn : copy.voiceMuted}
+              </span>
             </button>
 
             <span
@@ -355,12 +357,12 @@ export default function App() {
               <span className="hidden sm:inline">
                 {backendStatus.state === 'online'
                   ? backendStatus.aiConfigured
-                    ? 'AI + Rules Ready'
-                    : 'Rules Ready'
-                  : 'Offline Guard'}
+                    ? copy.statusOnlineAi
+                    : copy.statusOnlineRules
+                  : copy.statusOffline}
               </span>
               <span className="sm:hidden">
-                {backendStatus.state === 'online' ? 'Ready' : 'Offline'}
+                {backendStatus.state === 'online' ? copy.statusReadyShort : copy.statusOfflineShort}
               </span>
             </span>
           </div>
@@ -401,13 +403,13 @@ export default function App() {
           {!isListening && !activeTranscript && (
             <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] sm:text-xs font-bold text-slate-600">
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
-                1. Call on Speaker
+                {copy.step1}
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
-                2. Tap Big Button
+                {copy.step2}
               </div>
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
-                3. Instant Alert
+                {copy.step3}
               </div>
             </div>
           )}
@@ -439,7 +441,7 @@ export default function App() {
         />
 
         {/* 5-Stage Scam Radar & Pressure Gauge */}
-        <StageTracker stages={analysis.stages} pressureScore={analysis.pressure_score} />
+        <StageTracker stages={analysis.stages} pressureScore={analysis.pressure_score} lang={lang} />
 
         {/* Live Transcript + Inline Highlighted Quotes + 1930 Report Copy */}
         <EvidenceCard
@@ -455,14 +457,15 @@ export default function App() {
           pressureScore={analysis.pressure_score}
           detectionSource={analysis.detection_source}
           isAnalyzing={isAnalyzing}
+          lang={lang}
           onReset={handleResetAll}
         />
 
         {/* Fake Warrant / Court Order AI Vision Scanner (#3) */}
-        <WarrantCheckCard />
+        <WarrantCheckCard lang={lang} />
 
         {/* Family Contact Setup + Send to Parents (#4) */}
-        <TrustedContactCard contact={trustedContact} onSave={handleSaveContact} />
+        <TrustedContactCard contact={trustedContact} onSave={handleSaveContact} lang={lang} />
 
         {/* Cleanly Separated Live Demo Controls (#1 Caller Voice) */}
         <DemoBar
@@ -471,6 +474,7 @@ export default function App() {
           simStep={simStep}
           totalSteps={activeScenario.steps.length}
           callerVoiceEnabled={callerVoiceEnabled}
+          lang={lang}
           onToggleCallerVoice={() => setCallerVoiceEnabled((v) => !v)}
           onStartScenario={handleStartScenario}
           onStopDemo={() => {

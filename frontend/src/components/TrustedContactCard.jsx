@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Users, Check, Pencil, Share2 } from 'lucide-react';
+import { UI_COPY } from '../data/translations.js';
 
 /**
  * Stores one trusted family contact in localStorage and lets users
- * share Hold On with parents on WhatsApp in 1 tap (#4).
+ * share Hold On with parents on WhatsApp in 1 tap (multilingual).
  */
-export default function TrustedContactCard({ contact, onSave }) {
+export default function TrustedContactCard({ contact, onSave, lang = 'en' }) {
+  const copy = UI_COPY[lang] || UI_COPY.en;
   const [editing, setEditing] = useState(!contact.name && !contact.phone);
   const [name, setName] = useState(contact.name);
   const [phone, setPhone] = useState(contact.phone);
@@ -15,7 +17,7 @@ export default function TrustedContactCard({ contact, onSave }) {
     e.preventDefault();
     const digitsOnly = phone.replace(/\D/g, '');
     if (phone.trim() && (digitsOnly.length < 7 || digitsOnly.length > 15)) {
-      setFormError('Please enter a valid 10–12 digit WhatsApp number (e.g., 919876543210).');
+      setFormError(copy.contactPhoneError);
       return;
     }
     setFormError('');
@@ -37,10 +39,8 @@ export default function TrustedContactCard({ contact, onSave }) {
             <Users className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-base font-black text-slate-900">Trusted Family Contact</h3>
-            <p className="text-xs font-medium text-slate-600">
-              1-tap WhatsApp alert if a caller tries to isolate you
-            </p>
+            <h3 className="text-base font-black text-slate-900">{copy.contactTitle}</h3>
+            <p className="text-xs font-medium text-slate-600">{copy.contactDesc}</p>
           </div>
         </div>
 
@@ -52,7 +52,7 @@ export default function TrustedContactCard({ contact, onSave }) {
             className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-300 px-3 py-2 text-xs font-extrabold text-emerald-900 hover:bg-emerald-100 transition"
           >
             <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-            Send to Parents
+            {copy.sendParents}
           </a>
 
           {!editing && (
@@ -62,7 +62,7 @@ export default function TrustedContactCard({ contact, onSave }) {
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
             >
               <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-              Change
+              {copy.changeBtn}
             </button>
           )}
         </div>
@@ -72,7 +72,7 @@ export default function TrustedContactCard({ contact, onSave }) {
         <form onSubmit={handleSubmit} className="grid gap-3 sm:grid-cols-2 pt-1">
           <div>
             <label htmlFor="contact-name" className="block text-xs font-bold text-slate-700 mb-1">
-              Name (e.g., Son, Daughter)
+              {copy.contactNameLabel}
             </label>
             <input
               id="contact-name"
@@ -80,13 +80,13 @@ export default function TrustedContactCard({ contact, onSave }) {
               maxLength={40}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Rohan"
+              placeholder={copy.contactNamePlaceholder}
               className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-900"
             />
           </div>
           <div>
             <label htmlFor="contact-phone" className="block text-xs font-bold text-slate-700 mb-1">
-              WhatsApp Number (with 91)
+              {copy.contactPhoneLabel}
             </label>
             <input
               id="contact-phone"
@@ -94,7 +94,7 @@ export default function TrustedContactCard({ contact, onSave }) {
               maxLength={18}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              placeholder="e.g., 919876543210"
+              placeholder={copy.contactPhonePlaceholder}
               className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-900"
             />
           </div>
@@ -107,14 +107,14 @@ export default function TrustedContactCard({ contact, onSave }) {
               className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-slate-800"
             >
               <Check className="h-4 w-4" aria-hidden="true" />
-              Save Contact
+              {copy.saveContactBtn}
             </button>
           </div>
         </form>
       ) : (
         <p className="rounded-2xl bg-slate-50 border border-slate-200/80 px-4 py-3 text-sm font-bold text-slate-800">
-          Ready to alert: {contact.name || 'Family Member'}
-          {contact.phone ? ` (${contact.phone})` : ' (WhatsApp chooser)'}
+          {copy.readyToAlert} {contact.name || copy.familyMemberFallback}
+          {contact.phone ? ` (${contact.phone})` : ` (${copy.whatsappChooser})`}
         </p>
       )}
     </section>

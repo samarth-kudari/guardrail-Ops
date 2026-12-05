@@ -1,17 +1,19 @@
 import { BadgeAlert, AlertOctagon, LockKeyhole, FileWarning, IndianRupee, CheckCircle2 } from 'lucide-react';
+import { UI_COPY } from '../data/translations.js';
 
 const STAGES_META = [
-  { id: 'authority', label: 'Fake Police', sub: 'Authority', Icon: BadgeAlert },
-  { id: 'fear', label: 'Arrest Threat', sub: 'Fear', Icon: AlertOctagon },
-  { id: 'isolation', label: 'Keep Secret', sub: 'Isolation', Icon: LockKeyhole },
-  { id: 'documents', label: 'Fake Warrant', sub: 'Documents', Icon: FileWarning },
-  { id: 'payment', label: 'Send Money', sub: 'Payment', Icon: IndianRupee },
+  { id: 'authority', Icon: BadgeAlert },
+  { id: 'fear', Icon: AlertOctagon },
+  { id: 'isolation', Icon: LockKeyhole },
+  { id: 'documents', Icon: FileWarning },
+  { id: 'payment', Icon: IndianRupee },
 ];
 
 /**
- * Visual 5-stage digital-arrest ladder + gradient pressure gauge.
+ * Visual 5-stage digital-arrest ladder + gradient pressure gauge (multilingual).
  */
-export default function StageTracker({ stages = {}, pressureScore = 0 }) {
+export default function StageTracker({ stages = {}, pressureScore = 0, lang = 'en' }) {
+  const copy = UI_COPY[lang] || UI_COPY.en;
   const activeCount = STAGES_META.filter((s) => Boolean(stages[s.id])).length;
 
   const meterColor =
@@ -30,22 +32,18 @@ export default function StageTracker({ stages = {}, pressureScore = 0 }) {
 
   const pressureLabel =
     pressureScore >= 65
-      ? `High Danger (${pressureScore}%)`
+      ? copy.pressureDanger(pressureScore)
       : pressureScore >= 25
-      ? `Pressure Rising (${pressureScore}%)`
-      : 'Calm (0 Signs)';
+      ? copy.pressureCaution(pressureScore)
+      : copy.pressureCalm;
 
   return (
     <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-base font-black text-slate-900">
-            5-Stage Scam Pattern Radar
-          </h3>
+          <h3 className="text-base font-black text-slate-900">{copy.radarTitle}</h3>
           <p className="text-xs font-medium text-slate-500">
-            {activeCount === 0
-              ? 'Watching for pressure, secrecy, or money demands'
-              : `${activeCount} of 5 scam tactics spotted in this call`}
+            {activeCount === 0 ? copy.radarIdle : copy.radarSpotted(activeCount)}
           </p>
         </div>
 
@@ -61,7 +59,7 @@ export default function StageTracker({ stages = {}, pressureScore = 0 }) {
         aria-valuenow={pressureScore}
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-label="Call pressure level"
+        aria-label={copy.radarTitle}
       >
         <div
           className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${meterColor}`}
@@ -71,8 +69,9 @@ export default function StageTracker({ stages = {}, pressureScore = 0 }) {
 
       {/* 5-Stage Visual Cards */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-        {STAGES_META.map(({ id, label, Icon }) => {
+        {STAGES_META.map(({ id, Icon }) => {
           const active = Boolean(stages[id]);
+          const label = copy.stages?.[id] || id;
           return (
             <div
               key={id}

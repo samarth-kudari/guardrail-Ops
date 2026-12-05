@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { FileSearch, Upload, ShieldCheck, AlertTriangle, OctagonAlert } from 'lucide-react';
 import { analyzeDocumentImage } from '../services/api.js';
+import { UI_COPY } from '../data/translations.js';
 
 /**
- * Multimodal scanner for fake CBI/Court/ED arrest orders sent on WhatsApp (#3).
+ * Multimodal scanner for fake CBI/Court/ED arrest orders sent on WhatsApp (multilingual).
  */
-export default function WarrantCheckCard() {
+export default function WarrantCheckCard({ lang = 'en' }) {
+  const copy = UI_COPY[lang] || UI_COPY.en;
   const [scanning, setScanning] = useState(false);
   const [previewName, setPreviewName] = useState('');
   const [result, setResult] = useState(null);
@@ -17,7 +19,7 @@ export default function WarrantCheckCard() {
     event.target.value = '';
 
     if (file.size > 5 * 1024 * 1024) {
-      setErrorMsg('Please choose an image smaller than 5 MB.');
+      setErrorMsg(copy.warrantSizeErr);
       return;
     }
 
@@ -38,13 +40,11 @@ export default function WarrantCheckCard() {
     } catch (err) {
       const msg = String(err?.message || '');
       if (msg.includes('429')) {
-        setErrorMsg('Too many scans right now. Please wait a few seconds and try again.');
+        setErrorMsg(copy.warrantErr429);
       } else if (msg.includes('400')) {
-        setErrorMsg('Please upload a valid PNG, JPEG, or WebP screenshot image.');
+        setErrorMsg(copy.warrantErr400);
       } else {
-        setErrorMsg(
-          'Could not scan image right now. Remember: Police, CBI, and Courts NEVER send arrest orders on WhatsApp.'
-        );
+        setErrorMsg(copy.warrantErrGeneric);
       }
     } finally {
       setScanning(false);
@@ -59,18 +59,14 @@ export default function WarrantCheckCard() {
             <FileSearch className="h-6 w-6" aria-hidden="true" />
           </div>
           <div>
-            <h3 className="text-base font-black text-slate-900">
-              Fake Warrant / Court Order Scanner
-            </h3>
-            <p className="text-xs font-medium text-slate-600">
-              Got an arrest or RBI freeze photo on WhatsApp? Check it with AI Vision.
-            </p>
+            <h3 className="text-base font-black text-slate-900">{copy.warrantTitle}</h3>
+            <p className="text-xs font-medium text-slate-600">{copy.warrantDesc}</p>
           </div>
         </div>
 
         <label className="inline-flex cursor-pointer items-center gap-2 rounded-2xl bg-slate-900 hover:bg-slate-800 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition">
           <Upload className="h-4 w-4" aria-hidden="true" />
-          {scanning ? 'Checking...' : 'Check Warrant Image'}
+          {scanning ? copy.warrantChecking : copy.warrantBtn}
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
@@ -82,7 +78,9 @@ export default function WarrantCheckCard() {
       </div>
 
       {previewName && (
-        <p className="text-xs font-semibold text-slate-500">Checked file: {previewName}</p>
+        <p className="text-xs font-semibold text-slate-500">
+          {copy.warrantCheckedFile} {previewName}
+        </p>
       )}
 
       {errorMsg && (
