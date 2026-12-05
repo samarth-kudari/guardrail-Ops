@@ -1,0 +1,43 @@
+"""Pydantic request and response models for real-time call analysis."""
+
+from typing import Literal
+from pydantic import BaseModel, Field
+
+StageId = Literal["authority", "fear", "isolation", "documents", "payment"]
+VerdictLevel = Literal["safe", "caution", "danger"]
+DetectionSource = Literal["ai+rules", "rules_fallback", "rules_only"]
+
+
+class AnalyzeRequest(BaseModel):
+    """Incoming call transcript payload from the live listener."""
+
+    transcript: str = Field(
+        ...,
+        min_length=1,
+        max_length=15000,
+        description="Live speech-to-text transcript collected during the call.",
+    )
+
+
+class StageDetail(BaseModel):
+    """Per-stage detection status and verbatim phrases matched."""
+
+    id: StageId
+    label: str
+    detected: bool = False
+    matched_phrases: list[str] = Field(default_factory=list)
+
+
+class AnalyzeResponse(BaseModel):
+    """Unified verdict, pressure score, stage flags, and verified phrase evidence."""
+
+    verdict: VerdictLevel
+    pressure_score: int = Field(..., ge=0, le=100)
+    headline: str
+    explanation: str
+    quoted_phrases: list[str] = Field(default_factory=list)
+    stages: dict[StageId, bool]
+    stage_details: list[StageDetail]
+    detection_source: DetectionSource
+    ai_provider_used: str | None = None
+    is_genuine_guard_triggered: bool = False

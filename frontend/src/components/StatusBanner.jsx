@@ -2,11 +2,14 @@ import { ShieldCheck, AlertTriangle, OctagonAlert, PhoneCall, MessageCircle, X }
 
 /**
  * Panic-proof status display & full-screen Red intervention overlay.
- * Designed for stressed, non-tech-savvy users: huge text, high contrast, 1-tap actions.
+ * Shows exact quoted phrases so non-technical users trust why the call was flagged.
  */
 export default function StatusBanner({
   level = 'safe', // 'safe' | 'caution' | 'danger'
   isListening = false,
+  headline = '',
+  explanation = '',
+  quotedPhrases = [],
   trustedContact = { name: '', phone: '' },
   onDismissAlert,
 }) {
@@ -37,7 +40,7 @@ export default function StatusBanner({
           </button>
         </div>
 
-        <div className="mx-auto max-w-xl text-center space-y-6 my-auto py-4">
+        <div className="mx-auto max-w-xl text-center space-y-5 my-auto py-4">
           <div className="mx-auto flex h-24 w-24 items-center justify-center rounded-full bg-white text-red-700 shadow-lg">
             <OctagonAlert className="h-14 w-14" aria-hidden="true" />
           </div>
@@ -53,7 +56,28 @@ export default function StatusBanner({
             Hang up now. Do not send money.
           </p>
 
-          <p className="text-lg sm:text-xl font-medium text-white/95 bg-red-800/80 rounded-2xl p-4 border-2 border-red-400">
+          {quotedPhrases.length > 0 && (
+            <div className="rounded-2xl bg-red-900/70 border-2 border-red-300/60 p-4 text-left space-y-2">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-red-200">
+                Why Hold On Stopped This Call:
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {quotedPhrases.slice(0, 4).map((phrase) => (
+                  <span
+                    key={phrase}
+                    className="rounded-full bg-white text-red-900 px-3 py-1 text-sm font-black"
+                  >
+                    "{phrase}"
+                  </span>
+                ))}
+              </div>
+              {explanation && (
+                <p className="text-sm font-semibold text-red-100 pt-1">{explanation}</p>
+              )}
+            </div>
+          )}
+
+          <p className="text-lg font-medium text-white/95 bg-red-800/80 rounded-2xl p-4 border-2 border-red-400">
             Real Police, CBI, ED, or Courts NEVER arrest you on a video call or ask for money to verify your account.
           </p>
 
@@ -100,10 +124,10 @@ export default function StatusBanner({
               Be Careful
             </p>
             <h2 className="text-2xl font-black mt-1">
-              Something sounds suspicious.
+              {headline || 'Something sounds suspicious.'}
             </h2>
             <p className="text-lg font-medium mt-2 text-amber-900">
-              Do not share OTPs, bank details, or stay secret from family. Keep listening.
+              {explanation || 'Do not share OTPs, bank details, or stay secret from family. Keep listening.'}
             </p>
           </div>
         </div>
@@ -123,12 +147,13 @@ export default function StatusBanner({
             {isListening ? 'Listening & Protecting' : 'Safe & Ready'}
           </p>
           <h2 className="text-2xl font-black mt-1">
-            {isListening ? 'No scam signs right now.' : 'You are safe.'}
+            {headline || (isListening ? 'No scam signs right now.' : 'You are safe.')}
           </h2>
           <p className="text-lg font-medium mt-2 text-emerald-900">
-            {isListening
-              ? 'Keep your phone on speaker. Hold On will warn you loudly if the caller tries to scare or rush you.'
-              : 'When you get an unknown or scary call, put it on speaker and tap the big button above.'}
+            {explanation ||
+              (isListening
+                ? 'Keep your phone on speaker. Hold On will warn you loudly if the caller tries to scare or rush you.'
+                : 'When you get an unknown or scary call, put it on speaker and tap the big button above.')}
           </p>
         </div>
       </div>

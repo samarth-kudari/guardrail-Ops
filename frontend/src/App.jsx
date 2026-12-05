@@ -1,23 +1,69 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Mic, MicOff, Volume2, Shield } from 'lucide-react';
 import StatusBanner from './components/StatusBanner.jsx';
+import StageTracker from './components/StageTracker.jsx';
+import EvidenceCard from './components/EvidenceCard.jsx';
 import TrustedContactCard from './components/TrustedContactCard.jsx';
-import { checkBackendHealth } from './services/api.js';
+import { analyzeTranscript, checkBackendHealth } from './services/api.js';
+import { useSpeechListener } from './hooks/useSpeechListener.js';
 
 const STORAGE_KEY = 'holdon_trusted_contact';
 
-const SCAM_STAGES = [
-  { id: 'authority', label: 'Fake Police / CBI' },
-  { id: 'fear', label: 'Arrest Threat' },
-  { id: 'isolation', label: 'Keep Secret' },
-  { id: 'documents', label: 'Fake Warrant' },
-  { id: 'payment', label: 'Send Money' },
-];
+const INITIAL_ANALYSIS = {
+  verdict: 'safe',
+  pressure_score: 0,
+  headline: '',
+  explanation: '',
+  quoted_phrases: [],
+  stages: {
+    authority: false,
+    fear: false,
+    isolation: false,
+    documents: false,
+    payment: false,
+  },
+  detection_source: 'rules_only',
+};
+
+function playDangerChime() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [880, 660, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.14;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const start = ctx.currentTime + idx * 0.18;
+      osc.start(start);
+      osc.stop(start + 0.15);
+    });
+  } catch {
+    // Ignore audio autoplay blocks gracefully
+  }
+}
 
 export default function App() {
-  const [isListening, setIsListening] = useState(false);
-  const [alertLevel, setAlertLevel] = useState('safe'); // 'safe' | 'caution' | 'danger'
+  const {
+    isListening,
+    transcript: speechTranscript,
+    speechError,
+    startListening,
+    stopListening,
+    resetTranscript,
+  } = useSpeechListener();
+
+  const [manualText, setManualText] = useState('');
+  const [analysis, setAnalysis] = useState(INITIAL_ANALYSIS);
+  const [alertDismissed, setAlertDismissed] = useState(false);
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [backendStatus, setBackendStatus] = useState({ state: 'checking', aiConfigured: false });
+
+  const prevVerdictRef = useRef('safe');
 
   const [trustedContact, setTrustedContact] = useState(() => {
     try {
@@ -46,6 +92,42 @@ export default function App() {
     };
   }, []);
 
+  const activeTranscript = (speechTranscript || manualText).trim();
+
+  // Debounced real-time analysis as speech or text arrives
+  useEffect(() => {
+    if (!activeTranscript) {
+      setAnalysis(INITIAL_ANALYSIS);
+      prevVerdictRef.current = 'safe';
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      setIsAnalyzing(true);
+      try {
+        const result = await analyzeTranscript(activeTranscript, controller.signal);
+        setAnalysis(result);
+        if (result.verdict === 'danger' && prevVerdictRef.current !== 'danger') {
+          setAlertDismissed(false);
+          playDangerChime();
+        }
+        prevVerdictRef.current = result.verdict;
+      } catch (err) {
+        if (err.name !== 'AbortError') {
+          setBackendStatus((prev) => ({ ...prev, state: 'offline' }));
+        }
+      } finally {
+        setIsAnalyzing(false);
+      }
+    }, 450);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [activeTranscript]);
+
   function handleSaveContact(nextContact) {
     setTrustedContact(nextContact);
     try {
@@ -54,6 +136,26 @@ export default function App() {
       // Ignore storage quota errors cleanly
     }
   }
+
+  function handleResetAll() {
+    resetTranscript();
+    setManualText('');
+    setAnalysis(INITIAL_ANALYSIS);
+    setAlertDismissed(false);
+    prevVerdictRef.current = 'safe';
+  }
+
+  function handleToggleListening() {
+    if (isListening) {
+      stopListening();
+    } else {
+      setAlertDismissed(false);
+      startListening();
+    }
+  }
+
+  const displayedVerdict =
+    analysis.verdict === 'danger' && alertDismissed ? 'caution' : analysis.verdict;
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
@@ -87,8 +189,8 @@ export default function App() {
             {backendStatus.state === 'online'
               ? backendStatus.aiConfigured
                 ? 'AI + Rules Ready'
-                : 'Rules Ready (Add AI Key)'
-              : 'Checking Protection...'}
+                : 'Rules Ready'
+              : 'Offline'}
           </span>
         </div>
       </header>
@@ -98,7 +200,7 @@ export default function App() {
         <section className="rounded-3xl bg-white p-6 shadow-sm border-2 border-slate-200 text-center space-y-4">
           <button
             type="button"
-            onClick={() => setIsListening((prev) => !prev)}
+            onClick={handleToggleListening}
             className={`w-full rounded-2xl py-6 px-6 text-2xl sm:text-3xl font-black shadow-md transition flex items-center justify-center gap-4 ${
               isListening
                 ? 'bg-slate-900 hover:bg-slate-800 text-white'
@@ -122,49 +224,47 @@ export default function App() {
             <Volume2 className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
             Put your phone call on speaker so Hold On can hear it.
           </p>
+
+          {speechError && (
+            <p className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-sm font-bold text-amber-900">
+              {speechError}
+            </p>
+          )}
         </section>
 
-        {/* Unmistakable Status Banner */}
+        {/* Unmistakable Status Banner / Full-Screen Red Alert */}
         <StatusBanner
-          level={alertLevel}
+          level={displayedVerdict}
           isListening={isListening}
+          headline={analysis.headline}
+          explanation={analysis.explanation}
+          quotedPhrases={analysis.quoted_phrases}
           trustedContact={trustedContact}
-          onDismissAlert={() => setAlertLevel('safe')}
+          onDismissAlert={() => {
+            stopListening();
+            setAlertDismissed(true);
+          }}
         />
 
-        {/* Simple 5-Stage Visual Check (No Jargon) */}
-        <section className="rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-sm">
-          <h3 className="text-base font-extrabold text-slate-900 mb-3">
-            What Hold On Watches For
-          </h3>
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-            {SCAM_STAGES.map((stage) => (
-              <div
-                key={stage.id}
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-center text-xs font-bold text-slate-700"
-              >
-                {stage.label}
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* 5-Stage Tracker & Pressure Meter */}
+        <StageTracker stages={analysis.stages} pressureScore={analysis.pressure_score} />
+
+        {/* Live Transcript + Exact Quoted Phrases + Manual Fallback */}
+        <EvidenceCard
+          transcript={speechTranscript}
+          manualText={manualText}
+          onManualTextChange={(text) => {
+            setAlertDismissed(false);
+            setManualText(text);
+          }}
+          quotedPhrases={analysis.quoted_phrases}
+          detectionSource={analysis.detection_source}
+          isAnalyzing={isAnalyzing}
+          onReset={handleResetAll}
+        />
 
         {/* Family Contact Setup */}
         <TrustedContactCard contact={trustedContact} onSave={handleSaveContact} />
-
-        {/* Phase 1 UI Preview Control (Replaced by Real AI Demo in Phase 3) */}
-        <section className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm font-semibold text-slate-600">
-            Phase 1 UI Check: preview the emergency warning screen
-          </p>
-          <button
-            type="button"
-            onClick={() => setAlertLevel('danger')}
-            className="rounded-xl bg-red-600 hover:bg-red-700 px-4 py-2.5 text-sm font-extrabold text-white"
-          >
-            Preview Red Alert
-          </button>
-        </section>
       </main>
     </div>
   );

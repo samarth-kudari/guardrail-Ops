@@ -4,6 +4,8 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
+from app.schemas import AnalyzeRequest, AnalyzeResponse
+from app.services.analyzer import analyze_call_transcript
 
 settings = get_settings()
 
@@ -33,3 +35,9 @@ def health_check() -> dict:
         "ai_configured": settings.ai_configured,
         "rules_tier": "ready",
     }
+
+
+@app.post("/api/analyze", response_model=AnalyzeResponse, tags=["Detection"])
+async def analyze_transcript(payload: AnalyzeRequest) -> AnalyzeResponse:
+    """Analyze a live call transcript using the offline Rules Tier and live AI Tier."""
+    return await analyze_call_transcript(payload.transcript, settings)
