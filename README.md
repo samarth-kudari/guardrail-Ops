@@ -126,12 +126,17 @@ Open **`http://localhost:5173`** in Google Chrome or Microsoft Edge for live mic
 backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
 ```
 
-### 5. Deploy to Cloud (Free Tier — Render Blueprint or Vercel + Render)
-1. **1-Click Render Blueprint (`render.yaml`):**
+### 5. Deploy to Cloud (Google Cloud Run / Render / Vercel)
+1. **1-Command Google Cloud Run (`Dockerfile`):**
+   ```bash
+   gcloud run deploy hold-on --source . --region asia-south1 --allow-unauthenticated
+   ```
+   *(Serves both the React frontend and FastAPI backend from one HTTPS `.run.app` origin.)*
+2. **1-Click Render Blueprint (`render.yaml`):**
    - Push to GitHub and create a **New → Blueprint** on [Render](https://render.com) pointing to this repo.
    - Set `GEMINI_API_KEY`, `GROQ_API_KEY`, and `CORS_ORIGINS` (your `hold-on-web` HTTPS URL) on `hold-on-api`.
    - Set `VITE_API_BASE_URL` (your `hold-on-api` HTTPS URL) on `hold-on-web`.
-2. **Alternative (Vercel Frontend + Docker/Render Backend):**
+3. **Alternative (Vercel Frontend + Docker/Render Backend):**
    - Deploy `frontend/` on Vercel (`frontend/vercel.json` includes security headers & SPA rewrites).
    - Deploy `backend/` using `backend/Dockerfile` or `backend/Procfile`.
 

@@ -1,9 +1,11 @@
 """FastAPI entrypoint for Hold On — Live Scam-Call Co-Pilot."""
 
 import logging
-from fastapi import FastAPI, Request
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.middleware.security import SecurityMiddleware
@@ -86,3 +88,20 @@ async def analyze_document(payload: DocumentAnalyzeRequest) -> DocumentAnalyzeRe
 async def analyze_sms(payload: SmsAnalyzeRequest) -> SmsAnalyzeResponse:
     """Analyze a suspicious SMS, WhatsApp text, or phishing link."""
     return await analyze_sms_message(payload.message, settings)
+
+
+# Optional same-origin static frontend serving (used in single-container Google Cloud Run deploy).
+STATIC_DIR = (Path(__file__).resolve().parents[1] / "static").resolve()
+if STATIC_DIR.is_dir():
+    assets_dir = STATIC_DIR / "assets"
+    if assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str):
+        if full_path.startswith("api/"):
+            raise HTTPException(status_code=404, detail="API endpoint not found.")
+        candidate = (STATIC_DIR / full_path).resolve()
+        if full_path and candidate.is_file() and candidate.is_relative_to(STATIC_DIR):
+            return FileResponse(candidate)
+        return FileResponse(STATIC_DIR / "index.html")
