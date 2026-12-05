@@ -17,20 +17,20 @@ export default function DemoBar({
   return (
     <section
       aria-label="Demo controls"
-      className="rounded-3xl border-2 border-dashed border-slate-300 bg-white/80 p-5 space-y-3"
+      className="rounded-3xl border-2 border-dashed border-slate-300 bg-white/90 p-5 shadow-sm space-y-3.5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700">
+          <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
             Live Demo Scenarios (Real AI + Rules Pipeline)
           </h3>
-          <p className="text-xs font-medium text-slate-600 mt-0.5">
-            Test 3 real Indian scam scripts (English & Hinglish) or verify the Safe Bank Call guard.
+          <p className="text-xs font-medium text-slate-500 mt-0.5">
+            Run a live progressive scam test or verify the Safe Bank Call guard.
           </p>
         </div>
 
         {isSimulating && (
-          <span className="rounded-full bg-red-100 px-3 py-1 text-xs font-extrabold text-red-800">
+          <span className="rounded-full bg-red-100 border border-red-200 px-3 py-1 text-xs font-extrabold text-red-800">
             Stage {simStep} of {totalSteps}
           </span>
         )}
@@ -44,7 +44,7 @@ export default function DemoBar({
               key={scenario.id}
               type="button"
               onClick={onStopDemo}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-slate-800 px-4 py-3 text-sm font-extrabold text-white transition"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-slate-900 hover:bg-slate-800 px-4 py-3 text-sm font-extrabold text-white transition shadow-sm"
             >
               <Square className="h-4 w-4" aria-hidden="true" />
               Stop {scenario.title}
@@ -54,7 +54,7 @@ export default function DemoBar({
               key={scenario.id}
               type="button"
               onClick={() => onStartScenario(scenario)}
-              className="flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition"
+              className="flex items-center justify-center gap-2 rounded-2xl bg-red-600 hover:bg-red-700 px-4 py-3 text-sm font-extrabold text-white shadow-sm transition active:scale-[0.99]"
             >
               <Play className="h-4 w-4 shrink-0" aria-hidden="true" />
               {scenario.title}
@@ -65,7 +65,7 @@ export default function DemoBar({
         <button
           type="button"
           onClick={onTestGenuineCall}
-          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-4 py-3 text-sm font-extrabold text-emerald-900 transition"
+          className="flex items-center justify-center gap-2 rounded-2xl border-2 border-emerald-600 bg-emerald-50 hover:bg-emerald-100 px-4 py-3 text-sm font-extrabold text-emerald-900 transition active:scale-[0.99]"
         >
           <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
           4. Safe Bank Call (Green)

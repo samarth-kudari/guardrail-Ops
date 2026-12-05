@@ -73,6 +73,20 @@ function playDangerAlert(voiceEnabled, lang) {
   }
 }
 
+function ListeningWaveBars() {
+  return (
+    <span className="inline-flex items-center gap-1 h-6" aria-hidden="true">
+      {[0, 150, 300, 120].map((delay, idx) => (
+        <span
+          key={idx}
+          className="w-1 h-5 rounded-full bg-emerald-400 animate-voice-bar"
+          style={{ animationDelay: `${delay}ms` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 export default function App() {
   const [lang, setLang] = useState('en');
   const copy = UI_COPY[lang] || UI_COPY.en;
@@ -255,18 +269,16 @@ export default function App() {
     analysis.verdict === 'danger' && alertDismissed ? 'caution' : analysis.verdict;
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900 pb-8">
-      <header className="bg-slate-900 text-white px-4 sm:px-5 py-4 shadow-sm">
+    <div className="min-h-screen bg-gradient-to-b from-slate-100 via-slate-50 to-emerald-50/40 text-slate-900 pb-10">
+      <header className="sticky top-0 z-30 bg-slate-900/95 backdrop-blur text-white px-4 sm:px-5 py-3.5 shadow-md">
         <div className="mx-auto max-w-2xl flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-950 shrink-0">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-400 to-emerald-600 text-slate-950 shadow-sm shrink-0">
               <Shield className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
               <h1 className="text-xl font-black tracking-tight leading-none">Hold On</h1>
-              <p className="text-xs font-semibold text-slate-300 mt-1">
-                {copy.tagline}
-              </p>
+              <p className="text-xs font-semibold text-slate-300 mt-1">{copy.tagline}</p>
             </div>
           </div>
 
@@ -275,7 +287,7 @@ export default function App() {
               type="button"
               onClick={() => setLang((prev) => (prev === 'en' ? 'hi' : 'en'))}
               aria-label="Switch language between English and Hindi"
-              className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-extrabold text-white border border-slate-700"
+              className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-extrabold text-white border border-slate-700 transition"
             >
               <Languages className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
               {lang === 'en' ? 'हिंदी' : 'ENG'}
@@ -286,7 +298,7 @@ export default function App() {
               onClick={() => setVoiceEnabled((v) => !v)}
               aria-label={voiceEnabled ? 'Mute voice warning' : 'Enable voice warning'}
               title={voiceEnabled ? 'Voice warning ON' : 'Voice warning OFF'}
-              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 border border-slate-700"
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 border border-slate-700 transition"
             >
               {voiceEnabled ? (
                 <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
@@ -305,7 +317,7 @@ export default function App() {
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  backendStatus.state === 'online' ? 'bg-emerald-400' : 'bg-amber-400'
+                  backendStatus.state === 'online' ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'
                 }`}
                 aria-hidden="true"
               />
@@ -326,33 +338,49 @@ export default function App() {
 
       <main className="mx-auto max-w-2xl px-4 py-5 space-y-5">
         {/* Primary 1-Tap Panic-Proof Control */}
-        <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border-2 border-slate-200 text-center space-y-3">
+        <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-md border border-slate-200/90 text-center space-y-4">
           <button
             type="button"
             onClick={handleToggleListening}
-            className={`w-full min-h-[72px] rounded-2xl py-5 px-6 text-xl sm:text-3xl font-black shadow-md transition flex items-center justify-center gap-3 sm:gap-4 ${
+            className={`w-full min-h-[76px] rounded-2xl py-5 px-6 text-xl sm:text-3xl font-black shadow-lg transition-all flex items-center justify-center gap-3 sm:gap-4 active:scale-[0.99] ${
               isListening
-                ? 'bg-slate-900 hover:bg-slate-800 text-white ring-4 ring-emerald-400/60'
-                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                ? 'bg-slate-900 hover:bg-slate-800 text-white ring-4 ring-emerald-400/70'
+                : 'bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white'
             }`}
           >
             {isListening ? (
               <>
-                <MicOff className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" aria-hidden="true" />
-                {copy.stopBtn}
+                <ListeningWaveBars />
+                <span>{copy.stopBtn}</span>
+                <MicOff className="h-7 w-7 shrink-0 text-slate-300" aria-hidden="true" />
               </>
             ) : (
               <>
                 <Mic className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" aria-hidden="true" />
-                {copy.startBtn}
+                <span>{copy.startBtn}</span>
               </>
             )}
           </button>
 
           <p className="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-bold text-slate-700">
-            <Volume2 className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
+            <Volume2 className="h-5 w-5 text-emerald-700 shrink-0" aria-hidden="true" />
             {copy.speakerHint}
           </p>
+
+          {/* Simple 1-2-3 reassurance strip when idle */}
+          {!isListening && !activeTranscript && (
+            <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] sm:text-xs font-bold text-slate-600">
+              <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
+                1. Call on Speaker
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
+                2. Tap Big Button
+              </div>
+              <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
+                3. Instant Alert
+              </div>
+            </div>
+          )}
 
           {speechError && (
             <p className="rounded-xl bg-amber-50 border border-amber-300 px-4 py-2.5 text-sm font-bold text-amber-900">
@@ -380,10 +408,10 @@ export default function App() {
           }}
         />
 
-        {/* 5-Stage Tracker & Pressure Meter */}
+        {/* 5-Stage Scam Radar & Pressure Gauge */}
         <StageTracker stages={analysis.stages} pressureScore={analysis.pressure_score} />
 
-        {/* Live Transcript + Exact Quoted Phrases + Manual Fallback */}
+        {/* Live Transcript + Inline Highlighted Quotes + Manual Fallback */}
         <EvidenceCard
           transcript={speechTranscript}
           manualText={manualText}

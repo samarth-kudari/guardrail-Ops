@@ -1,7 +1,46 @@
-import { MessageSquareText, RotateCcw } from 'lucide-react';
+import { MessageSquareText, RotateCcw, Sparkles } from 'lucide-react';
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 /**
- * Shows live call words, exact phrases that triggered a warning (explainability),
+ * Safely renders transcript with inline highlighted <mark> tags for exact flagged phrases.
+ */
+function HighlightedTranscript({ text, phrases }) {
+  if (!phrases || phrases.length === 0) {
+    return <span>{text}</span>;
+  }
+
+  const valid = phrases.filter((p) => p && p.trim().length >= 3);
+  if (valid.length === 0) {
+    return <span>{text}</span>;
+  }
+
+  const pattern = new RegExp(`(${valid.map(escapeRegex).join('|')})`, 'gi');
+  const parts = text.split(pattern);
+  const lowerSet = new Set(valid.map((p) => p.toLowerCase()));
+
+  return (
+    <>
+      {parts.map((part, idx) =>
+        lowerSet.has(part.toLowerCase()) ? (
+          <mark
+            key={`${idx}-${part}`}
+            className="rounded-md bg-red-200/90 px-1.5 py-0.5 font-extrabold text-red-950"
+          >
+            {part}
+          </mark>
+        ) : (
+          <span key={`${idx}-${part}`}>{part}</span>
+        )
+      )}
+    </>
+  );
+}
+
+/**
+ * Shows live call words with inline highlighted phrases, exact phrase pills,
  * and a simple text fallback if the user cannot use the microphone.
  */
 export default function EvidenceCard({
@@ -13,25 +52,39 @@ export default function EvidenceCard({
   isAnalyzing = false,
   onReset,
 }) {
+  const displayText = transcript || manualText;
+
   return (
-    <section className="rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-sm space-y-4">
+    <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <MessageSquareText className="h-5 w-5 text-slate-700" aria-hidden="true" />
-          <h3 className="text-base font-extrabold text-slate-900">
-            What Hold On Hears
-          </h3>
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+            <MessageSquareText className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div>
+            <h3 className="text-base font-black text-slate-900">What Hold On Hears</h3>
+            <p className="text-[11px] font-semibold text-slate-500 flex items-center gap-1">
+              <Sparkles className="h-3 w-3 text-emerald-600" aria-hidden="true" />
+              {detectionSource === 'ai+rules'
+                ? 'Live AI + Instant Rules'
+                : detectionSource === 'offline_browser_guard'
+                ? 'Browser Emergency Guard'
+                : 'Offline Rules + Trained Lexicon'}
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
           {isAnalyzing && (
-            <span className="text-xs font-bold text-slate-500">Checking...</span>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-600">
+              Checking...
+            </span>
           )}
-          {(transcript || manualText) && (
+          {displayText && (
             <button
               type="button"
               onClick={onReset}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-bold text-slate-700 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Clear
@@ -40,12 +93,12 @@ export default function EvidenceCard({
         </div>
       </div>
 
-      {/* Live spoken transcript */}
-      <div className="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 min-h-[72px] max-h-36 overflow-y-auto text-sm font-medium text-slate-800 leading-relaxed">
-        {transcript || manualText ? (
-          <span>{transcript || manualText}</span>
+      {/* Live spoken transcript with inline phrase highlights */}
+      <div className="rounded-2xl bg-slate-50 border border-slate-200/90 p-4 min-h-[80px] max-h-40 overflow-y-auto text-sm sm:text-base font-medium text-slate-800 leading-relaxed">
+        {displayText ? (
+          <HighlightedTranscript text={displayText} phrases={quotedPhrases} />
         ) : (
-          <span className="text-slate-500">
+          <span className="text-slate-400">
             Words from the call will appear here automatically once you tap Start Listening...
           </span>
         )}
@@ -53,15 +106,15 @@ export default function EvidenceCard({
 
       {/* Exact phrase evidence */}
       {quotedPhrases.length > 0 && (
-        <div className="space-y-2">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-red-700">
-            Exact Warning Phrases Heard:
+        <div className="space-y-2 rounded-2xl bg-red-50/70 border border-red-200 p-3.5">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-red-800">
+            Exact Warning Phrases Flagged:
           </p>
           <div className="flex flex-wrap gap-2">
             {quotedPhrases.map((phrase) => (
               <span
                 key={phrase}
-                className="rounded-full bg-red-100 border border-red-300 px-3 py-1 text-xs font-extrabold text-red-900"
+                className="rounded-full bg-white border border-red-300 px-3 py-1 text-xs font-extrabold text-red-900 shadow-sm"
               >
                 "{phrase}"
               </span>
@@ -70,9 +123,9 @@ export default function EvidenceCard({
         </div>
       )}
 
-      {/* Simple Type/Paste Fallback for browsers without Web Speech or quick check */}
-      <div className="pt-1 border-t border-slate-200">
-        <label htmlFor="manual-call-input" className="block text-xs font-bold text-slate-700 mb-1.5">
+      {/* Simple Type/Paste Fallback */}
+      <div className="pt-2 border-t border-slate-100">
+        <label htmlFor="manual-call-input" className="block text-xs font-bold text-slate-600 mb-1.5">
           No mic? Type or paste what the caller is saying:
         </label>
         <textarea
@@ -81,11 +134,8 @@ export default function EvidenceCard({
           value={manualText}
           onChange={(e) => onManualTextChange(e.target.value)}
           placeholder="Example: This is CBI Cyber Cell, there is an arrest warrant on your Aadhaar. Do not tell your family..."
-          className="w-full rounded-xl border-2 border-slate-300 px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400"
+          className="w-full rounded-2xl border-2 border-slate-200 bg-slate-50/50 focus:bg-white focus:border-slate-400 px-3.5 py-2.5 text-sm font-medium text-slate-900 placeholder:text-slate-400 transition"
         />
-        <p className="mt-1 text-[11px] font-semibold text-slate-500">
-          Protection engine: {detectionSource === 'ai+rules' ? 'Live AI + Instant Rules' : 'Offline Instant Rules'}
-        </p>
       </div>
     </section>
   );
