@@ -12,11 +12,14 @@
 Scammers don't break into bank accounts—they talk victims into emptying them. In **"digital arrest"** scams across India, fraudsters impersonate CBI, Police, ED, NCB, TRAI, or judicial officers, accuse the victim of a crime, flash forged court orders, isolate them from family, and pressure them into transferring life savings to fake "RBI verification accounts."
 
 - **Real-World Scale:** In September 2025, a senior couple in Ambala lost over ₹1.05 crore across 13 days of fake CBI/ED/court video calls. The Supreme Court of India was informed that over ₹3,000 crore has been extorted nationwide through digital-arrest scams, including well-educated victims losing tens of crores.
-- **Why Existing Defenses Fail:**
-  - **Caller-ID / spam blockers** act *before* the call and fail against fresh or spoofed numbers.
-  - **SMS / link filters** do not inspect live voice or video call scripts.
-  - **Awareness campaigns** fade under psychological siege and panic.
-  - **Bank fraud alerts** fire *after* the transfer has already left the account.
+- **Why Existing Solutions Fall Short:**
+
+| Existing Approach | Gap Addressed by Hold On |
+| --- | --- |
+| Caller-ID / spam-number apps | Scammers rotate fresh or spoofed numbers and apps cannot evaluate spoken coercion. |
+| SMS and link filters | Do not inspect live voice or video call scripts. |
+| Awareness campaigns | Knowledge fades under psychological siege and panic. |
+| Bank fraud alerts | Trigger only *after* money has already moved. |
 
 ---
 
@@ -121,6 +124,42 @@ Open **`http://localhost:5173`** in Google Chrome or Microsoft Edge for live mic
 ### 4. Run Automated Tests
 ```powershell
 backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
+```
+
+---
+
+## API Reference & Repository Structure
+
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /health` | Returns backend status, active AI provider, and Rules Tier readiness. |
+| `POST /api/analyze` | Runs Tier 1 offline rules + calibrated lexicon and Tier 2 Gemini/Groq LLM stage detection. |
+| `POST /api/analyze-document` | Runs multimodal Gemini Vision (with Groq Vision fallback) on uploaded warrant/court-order images. |
+
+```text
+├── .github/workflows/ci.yml             # Automated backend unittest + frontend Vite build CI
+├── .env.example                         # Safe environment variable template (no hardcoded secrets)
+├── backend/
+│   ├── requirements.txt
+│   ├── scripts/train_engine.py          # Optional pure-Python lexicon calibrator (--dataset-dir)
+│   ├── tests/test_detection.py          # Automated verification suite
+│   └── app/
+│       ├── main.py                      # FastAPI routes & CORS
+│       ├── config.py                    # Env-var configuration loader
+│       ├── schemas.py                   # Pydantic request/response contracts
+│       ├── data/trained_lexicon.json    # Calibrated scam log-odds lexicon
+│       └── services/
+│           ├── rules_engine.py          # Tier 1: 5-stage rules + lexicon + false-positive guard
+│           ├── ai_detector.py           # Tier 2: Gemini + Groq classifier & quote verifier
+│           ├── document_scanner.py      # Multimodal WhatsApp warrant/court-order scanner
+│           └── analyzer.py              # Two-tier verdict & pressure-score aggregator
+└── frontend/
+    └── src/
+        ├── App.jsx                      # Panic-proof 1-tap UI & live orchestration
+        ├── hooks/useSpeechListener.js   # Continuous Web Speech API (en-IN/hi-IN/mr-IN/ta-IN)
+        ├── services/                    # API client + browser offline emergency fallback
+        ├── data/                        # Multilingual copy + realistic demo scenarios
+        └── components/                  # StatusBanner, StageTracker, EvidenceCard, WarrantCheckCard, TrustedContactCard, DemoBar
 ```
 
 ---

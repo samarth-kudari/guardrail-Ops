@@ -4,17 +4,14 @@ Outputs `backend/app/data/trained_lexicon.json` and evaluates on unseen test set
 Runs offline with Python stdlib only (no GPU, no database, no heavy ML libs).
 """
 
+import argparse
 import csv
 import json
 import math
+import os
 import re
 from collections import Counter
 from pathlib import Path
-
-DATASET_DIR = Path(r"d:\data set")
-TRAIN_CSV = DATASET_DIR / "scam-dialogue" / "scam-dialogue_train.csv"
-TEST_CSV = DATASET_DIR / "scam-dialogue" / "scam-dialogue_test.csv"
-YOUTUBE_CSV = DATASET_DIR / "youtube-scam-conversations" / "youtube_scam_conversations.csv"
 
 OUT_MODEL = Path(__file__).resolve().parents[1] / "app" / "data" / "trained_lexicon.json"
 
@@ -133,21 +130,39 @@ def evaluate_csv(path: Path, model: dict, text_col: str, label_col: str | None) 
 
 
 def main() -> None:
-    model = train_naive_bayes(TRAIN_CSV)
+    parser = argparse.ArgumentParser(description="Train Hold On scam lexicon from CSV datasets.")
+    parser.add_argument(
+        "--dataset-dir",
+        type=Path,
+        default=Path(os.environ.get("DATASET_DIR", "./dataset")),
+        help="Path to dataset folder containing scam-dialogue/ and youtube-scam-conversations/.",
+    )
+    args = parser.parse_args()
+
+    train_csv = args.dataset_dir / "scam-dialogue" / "scam-dialogue_train.csv"
+    test_csv = args.dataset_dir / "scam-dialogue" / "scam-dialogue_test.csv"
+    youtube_csv = args.dataset_dir / "youtube-scam-conversations" / "youtube_scam_conversations.csv"
+
+    if not train_csv.exists():
+        raise FileNotFoundError(
+            f"Training CSV not found at {train_csv}. Pass --dataset-dir <path> or set DATASET_DIR."
+        )
+
+    model = train_naive_bayes(train_csv)
     OUT_MODEL.parent.mkdir(parents=True, exist_ok=True)
     OUT_MODEL.write_text(json.dumps(model, indent=2), encoding="utf-8")
 
     top_scam = sorted(model["log_odds"].items(), key=lambda x: x[1], reverse=True)[:15]
     top_safe = sorted(model["log_odds"].items(), key=lambda x: x[1])[:15]
 
-    test_metrics = evaluate_csv(TEST_CSV, model, "dialogue", "label")
-    yt_metrics = evaluate_csv(YOUTUBE_CSV, model, "dialogue", None)
-
     print(f"Saved model to {OUT_MODEL} ({model['metadata']['feature_count']} weighted features)")
     print("Top scam features:", [k for k, _ in top_scam])
     print("Top safe features:", [k for k, _ in top_safe])
-    print("Test CSV (320 unseen dialogues):", test_metrics)
-    print("YouTube Scam Calls (20 real transcripts):", yt_metrics)
+
+    if test_csv.exists():
+        print("Test CSV:", evaluate_csv(test_csv, model, "dialogue", "label"))
+    if youtube_csv.exists():
+        print("YouTube Scam Calls:", evaluate_csv(youtube_csv, model, "dialogue", None))
 
 
 if __name__ == "__main__":
