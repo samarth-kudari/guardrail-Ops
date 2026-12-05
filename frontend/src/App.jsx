@@ -3,12 +3,13 @@ import { Mic, MicOff, Volume2, VolumeX, Shield, Languages } from 'lucide-react';
 import StatusBanner from './components/StatusBanner.jsx';
 import StageTracker from './components/StageTracker.jsx';
 import EvidenceCard from './components/EvidenceCard.jsx';
+import WarrantCheckCard from './components/WarrantCheckCard.jsx';
 import TrustedContactCard from './components/TrustedContactCard.jsx';
 import DemoBar from './components/DemoBar.jsx';
 import { analyzeTranscript, checkBackendHealth } from './services/api.js';
 import { runOfflineBrowserGuard } from './services/localSafetyFallback.js';
 import { GENUINE_BANK_CALL, SCENARIOS } from './data/demoScenarios.js';
-import { UI_COPY } from './data/translations.js';
+import { LANGUAGE_OPTIONS, UI_COPY } from './data/translations.js';
 import { useSpeechListener } from './hooks/useSpeechListener.js';
 
 const STORAGE_KEY = 'holdon_trusted_contact';
@@ -28,6 +29,20 @@ const INITIAL_ANALYSIS = {
   },
   detection_source: 'rules_only',
 };
+
+function speakCallerLine(line) {
+  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(line);
+    u.rate = 1.05;
+    u.pitch = 0.85;
+    u.lang = 'en-IN';
+    window.speechSynthesis.speak(u);
+  } catch {
+    // Ignore speech synthesis errors cleanly
+  }
+}
 
 function playDangerAlert(voiceEnabled, lang) {
   try {
@@ -105,6 +120,7 @@ export default function App() {
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [callerVoiceEnabled, setCallerVoiceEnabled] = useState(true);
   const [isSimulating, setIsSimulating] = useState(false);
   const [activeScenario, setActiveScenario] = useState(SCENARIOS.digitalArrest);
   const [simStep, setSimStep] = useState(0);
@@ -243,6 +259,7 @@ export default function App() {
     let step = 1;
     setSimStep(1);
     setManualText(scenario.steps[0]);
+    if (callerVoiceEnabled) speakCallerLine(scenario.steps[0]);
 
     simTimerRef.current = setInterval(() => {
       step += 1;
@@ -252,7 +269,10 @@ export default function App() {
       }
       setSimStep(step);
       setManualText(scenario.steps.slice(0, step).join(' '));
-    }, 2000);
+      if (callerVoiceEnabled && prevVerdictRef.current !== 'danger') {
+        speakCallerLine(scenario.steps[step - 1]);
+      }
+    }, 3200);
   }
 
   function handleTestGenuineCall() {
@@ -263,6 +283,7 @@ export default function App() {
     setSimStep(0);
     prevVerdictRef.current = 'safe';
     setManualText(GENUINE_BANK_CALL);
+    if (callerVoiceEnabled) speakCallerLine(GENUINE_BANK_CALL);
   }
 
   const displayedVerdict =
@@ -283,15 +304,21 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
-            <button
-              type="button"
-              onClick={() => setLang((prev) => (prev === 'en' ? 'hi' : 'en'))}
-              aria-label="Switch language between English and Hindi"
-              className="inline-flex items-center gap-1 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-extrabold text-white border border-slate-700 transition"
-            >
-              <Languages className="h-3.5 w-3.5 text-sky-400" aria-hidden="true" />
-              {lang === 'en' ? 'हिंदी' : 'ENG'}
-            </button>
+            <div className="inline-flex items-center rounded-full bg-slate-800 border border-slate-700 px-2 py-1">
+              <Languages className="h-3.5 w-3.5 text-sky-400 mr-1 shrink-0" aria-hidden="true" />
+              <select
+                aria-label="Select language"
+                value={lang}
+                onChange={(e) => setLang(e.target.value)}
+                className="bg-transparent text-xs font-extrabold text-white focus:outline-none cursor-pointer"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code} className="bg-slate-900 text-white">
+                    {opt.short}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             <button
               type="button"
@@ -367,7 +394,6 @@ export default function App() {
             {copy.speakerHint}
           </p>
 
-          {/* Simple 1-2-3 reassurance strip when idle */}
           {!isListening && !activeTranscript && (
             <div className="grid grid-cols-3 gap-2 pt-1 text-[11px] sm:text-xs font-bold text-slate-600">
               <div className="rounded-xl bg-slate-50 border border-slate-200/70 py-2 px-2">
@@ -411,7 +437,7 @@ export default function App() {
         {/* 5-Stage Scam Radar & Pressure Gauge */}
         <StageTracker stages={analysis.stages} pressureScore={analysis.pressure_score} />
 
-        {/* Live Transcript + Inline Highlighted Quotes + Manual Fallback */}
+        {/* Live Transcript + Inline Highlighted Quotes + 1930 Report Copy */}
         <EvidenceCard
           transcript={speechTranscript}
           manualText={manualText}
@@ -421,22 +447,34 @@ export default function App() {
             setManualText(text);
           }}
           quotedPhrases={analysis.quoted_phrases}
+          stages={analysis.stages}
+          pressureScore={analysis.pressure_score}
           detectionSource={analysis.detection_source}
           isAnalyzing={isAnalyzing}
           onReset={handleResetAll}
         />
 
-        {/* Family Contact Setup */}
+        {/* Fake Warrant / Court Order AI Vision Scanner (#3) */}
+        <WarrantCheckCard />
+
+        {/* Family Contact Setup + Send to Parents (#4) */}
         <TrustedContactCard contact={trustedContact} onSave={handleSaveContact} />
 
-        {/* Cleanly Separated Live Demo Controls */}
+        {/* Cleanly Separated Live Demo Controls (#1 Caller Voice) */}
         <DemoBar
           isSimulating={isSimulating}
           activeScenarioId={activeScenario.id}
           simStep={simStep}
           totalSteps={activeScenario.steps.length}
+          callerVoiceEnabled={callerVoiceEnabled}
+          onToggleCallerVoice={() => setCallerVoiceEnabled((v) => !v)}
           onStartScenario={handleStartScenario}
-          onStopDemo={stopSimulation}
+          onStopDemo={() => {
+            stopSimulation();
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+            }
+          }}
           onTestGenuineCall={handleTestGenuineCall}
         />
       </main>

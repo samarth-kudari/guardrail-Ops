@@ -35,13 +35,14 @@ Hold On intervenes **during the call** by judging the **script**, not the voice�
 
 ## Key Features
 
-- **Panic-Proof UI (Anti-Engineer Design):** Zero login, zero complex dashboards, `72px` primary listen button, high-contrast Green / Amber / Red verdicts, and a **1-tap English / हिंदी (Hindi) toggle** built for elderly parents and stressed users.
+- **Panic-Proof UI (Anti-Engineer Design):** Zero login, zero complex dashboards, `72px` primary listen button, high-contrast Green / Amber / Red verdicts, and a **1-tap multilingual switch (`English` / `हिंदी` / `मराठी` / `தமிழ்`)** built for elderly parents and stressed users.
 - **5-Stage Scam Anatomy Tracker & Pressure Meter:** Tracks the fixed escalation curve:
   `Authority → Fear → Isolation → Fake Documents → Payment Redirection`, applying extra risk weight when **Isolation + Payment** appear together across English, Hindi, and Hinglish scripts.
-- **Breaks Psychological Isolation in 1 Tap:** Pre-configured trusted family contact in `localStorage` powers an instant pre-filled WhatsApp SOS button (plus 1-tap clipboard fallback) alongside `tel:1930`, plus a calm 1-line **"what to say before hanging up"** shield script.
+- **Multimodal Fake Warrant / Court Order Scanner (`POST /api/analyze-document`):** Uses Gemini Vision (with Groq Vision fallback) to inspect forged CBI/ED/Court arrest orders sent on WhatsApp.
+- **Breaks Psychological Isolation & Aids 1930 Reporting:** Pre-configured trusted family contact in `localStorage` powers an instant WhatsApp SOS button, **Send to Parents** WhatsApp share, calm **"what to say before hanging up"** shield script, and **1-tap Copy 1930 Police Report**.
 - **False-Positive Guard:** Keeps legitimate bank EMI reminders, delivery confirmations, and calls saying *"do not share your OTP"* safely Green.
 - **Graceful Degradation Everywhere:** Gemini → Groq failover → Offline Rules Engine → Browser Emergency Guard (`localSafetyFallback.js`).
-- **Live Multi-Scam Demo Mode (Real Pipeline):** Cleanly separated buttons stream **CBI Digital Arrest**, **Hinglish FedEx / Customs Parcel**, **Bank KYC / AnyDesk**, and a **Safe Bank Call** through the real `/api/analyze` backend.
+- **Live Multi-Scam Demo Mode (Real Pipeline):** Spoken caller simulation streams **CBI Digital Arrest**, **Hinglish FedEx / Customs Parcel**, **Bank KYC / AnyDesk**, and a **Safe Bank Call** through the real `/api/analyze` backend.
 
 ---
 

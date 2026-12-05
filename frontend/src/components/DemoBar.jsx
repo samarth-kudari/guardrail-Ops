@@ -1,15 +1,17 @@
-import { Play, ShieldCheck, Square } from 'lucide-react';
+import { Play, ShieldCheck, Square, Volume2, VolumeX } from 'lucide-react';
 import { SCENARIOS } from '../data/demoScenarios.js';
 
 /**
  * Cleanly separated Hackathon Demo bar.
- * Feeds realistic multi-scam Indian scenarios into the REAL /api/analyze pipeline.
+ * Speaks scammer lines aloud (#1) and streams through the REAL /api/analyze pipeline.
  */
 export default function DemoBar({
   isSimulating = false,
   activeScenarioId = '',
   simStep = 0,
   totalSteps = 5,
+  callerVoiceEnabled = true,
+  onToggleCallerVoice,
   onStartScenario,
   onStopDemo,
   onTestGenuineCall,
@@ -25,15 +27,34 @@ export default function DemoBar({
             Live Demo Scenarios (Real AI + Rules Pipeline)
           </h3>
           <p className="text-xs font-medium text-slate-500 mt-0.5">
-            Run a live progressive scam test or verify the Safe Bank Call guard.
+            Hear simulated scam calls get interrupted in real time, or test the Safe Bank Call guard.
           </p>
         </div>
 
-        {isSimulating && (
-          <span className="rounded-full bg-red-100 border border-red-200 px-3 py-1 text-xs font-extrabold text-red-800">
-            Stage {simStep} of {totalSteps}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleCallerVoice}
+            className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-extrabold border transition ${
+              callerVoiceEnabled
+                ? 'bg-slate-900 text-white border-slate-900'
+                : 'bg-slate-100 text-slate-600 border-slate-300'
+            }`}
+          >
+            {callerVoiceEnabled ? (
+              <Volume2 className="h-3.5 w-3.5 text-amber-300" aria-hidden="true" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            Caller Audio {callerVoiceEnabled ? 'On' : 'Off'}
+          </button>
+
+          {isSimulating && (
+            <span className="rounded-full bg-red-100 border border-red-200 px-3 py-1 text-xs font-extrabold text-red-800">
+              Stage {simStep} of {totalSteps}
+            </span>
+          )}
+        </div>
       </div>
 
       <div className="grid gap-2.5 sm:grid-cols-2">

@@ -102,6 +102,19 @@ class HoldOnDetectionTests(unittest.TestCase):
         self.assertGreaterEqual(data["pressure_score"], 65)
         self.assertTrue(len(data["quoted_phrases"]) >= 2)
 
+    def test_analyze_document_endpoint_graceful_fallback(self) -> None:
+        resp = self.client.post(
+            "/api/analyze-document",
+            json={
+                "image_base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+                "mime_type": "image/png",
+            },
+        )
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertIn(data["verdict"], ("safe", "caution", "danger"))
+        self.assertTrue(len(data["explanation"]) > 10)
+
 
 if __name__ == "__main__":
     unittest.main()

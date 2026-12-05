@@ -47,3 +47,20 @@ class AnalyzeResponse(BaseModel):
         le=100,
         description="Calibrated score (0-100) from the trained scam-dialogue lexicon.",
     )
+
+
+class DocumentAnalyzeRequest(BaseModel):
+    """Base64 image payload for scanning suspicious WhatsApp warrants/court orders."""
+
+    image_base64: str = Field(..., min_length=32, max_length=8_000_000)
+    mime_type: str = Field(default="image/jpeg", pattern=r"^image/(png|jpeg|jpg|webp)$")
+
+
+class DocumentAnalyzeResponse(BaseModel):
+    """Structured authenticity/coercion verdict for an uploaded warrant or notice image."""
+
+    verdict: VerdictLevel
+    headline: str
+    explanation: str
+    red_flags: list[str] = Field(default_factory=list)
+    detection_source: str

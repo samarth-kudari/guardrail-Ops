@@ -1,12 +1,10 @@
-import { MessageSquareText, RotateCcw, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { MessageSquareText, RotateCcw, Sparkles, ClipboardCheck, FileText } from 'lucide-react';
 
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Safely renders transcript with inline highlighted <mark> tags for exact flagged phrases.
- */
 function HighlightedTranscript({ text, phrases }) {
   if (!phrases || phrases.length === 0) {
     return <span>{text}</span>;
@@ -41,18 +39,45 @@ function HighlightedTranscript({ text, phrases }) {
 
 /**
  * Shows live call words with inline highlighted phrases, exact phrase pills,
- * and a simple text fallback if the user cannot use the microphone.
+ * a 1-click "Copy 1930 Police Report" button (#2), and a text fallback box.
  */
 export default function EvidenceCard({
   transcript = '',
   manualText = '',
   onManualTextChange,
   quotedPhrases = [],
+  stages = {},
+  pressureScore = 0,
   detectionSource = 'rules_only',
   isAnalyzing = false,
   onReset,
 }) {
+  const [reportCopied, setReportCopied] = useState(false);
   const displayText = transcript || manualText;
+
+  async function handleCopy1930Report() {
+    const activeStages = Object.entries(stages)
+      .filter(([, active]) => active)
+      .map(([name]) => name.toUpperCase())
+      .join(', ');
+
+    const reportText = [
+      '=== HOLD ON: SCAM CALL EVIDENCE SUMMARY (FOR 1930 / CYBERCRIME.GOV.IN) ===',
+      `Time: ${new Date().toLocaleString('en-IN')}`,
+      `Risk Score: ${pressureScore}/100`,
+      `Tactics Spotted: ${activeStages || 'Suspicious pressure'}`,
+      `Exact Phrases Quoted: ${quotedPhrases.map((q) => `"${q}"`).join(', ') || 'N/A'}`,
+      `Transcript Snippet: ${displayText.slice(0, 500)}`,
+    ].join('\n');
+
+    try {
+      await navigator.clipboard.writeText(reportText);
+      setReportCopied(true);
+      setTimeout(() => setReportCopied(false), 3000);
+    } catch {
+      // Ignore clipboard restriction cleanly
+    }
+  }
 
   return (
     <section className="rounded-3xl border border-slate-200/90 bg-white p-5 shadow-sm space-y-4">
@@ -104,12 +129,26 @@ export default function EvidenceCard({
         )}
       </div>
 
-      {/* Exact phrase evidence */}
+      {/* Exact phrase evidence + 1-tap 1930 Complaint Copy (#2) */}
       {quotedPhrases.length > 0 && (
-        <div className="space-y-2 rounded-2xl bg-red-50/70 border border-red-200 p-3.5">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-red-800">
-            Exact Warning Phrases Flagged:
-          </p>
+        <div className="space-y-3 rounded-2xl bg-red-50/70 border border-red-200 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-red-800">
+              Exact Warning Phrases Flagged:
+            </p>
+            <button
+              type="button"
+              onClick={handleCopy1930Report}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 px-3 py-1.5 text-xs font-extrabold text-white transition"
+            >
+              {reportCopied ? (
+                <ClipboardCheck className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              ) : (
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              {reportCopied ? 'Copied Report for 1930!' : 'Copy 1930 / Police Report'}
+            </button>
+          </div>
           <div className="flex flex-wrap gap-2">
             {quotedPhrases.map((phrase) => (
               <span
