@@ -126,6 +126,15 @@ Open **`http://localhost:5173`** in Google Chrome or Microsoft Edge for live mic
 backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
 ```
 
+### 5. Deploy to Cloud (Free Tier — Render Blueprint or Vercel + Render)
+1. **1-Click Render Blueprint (`render.yaml`):**
+   - Push to GitHub and create a **New → Blueprint** on [Render](https://render.com) pointing to this repo.
+   - Set `GEMINI_API_KEY`, `GROQ_API_KEY`, and `CORS_ORIGINS` (your `hold-on-web` HTTPS URL) on `hold-on-api`.
+   - Set `VITE_API_BASE_URL` (your `hold-on-api` HTTPS URL) on `hold-on-web`.
+2. **Alternative (Vercel Frontend + Docker/Render Backend):**
+   - Deploy `frontend/` on Vercel (`frontend/vercel.json` includes security headers & SPA rewrites).
+   - Deploy `backend/` using `backend/Dockerfile` or `backend/Procfile`.
+
 ---
 
 ## API Reference & Repository Structure

@@ -3,7 +3,8 @@
  * Covers health check, live transcript analysis, and multimodal warrant image scanning.
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000';
+const API_BASE_URL = rawBaseUrl.trim().replace(/\/+$/, '');
 
 export async function checkBackendHealth() {
   const response = await fetch(`${API_BASE_URL}/health`, {
