@@ -128,6 +128,10 @@ export default function App() {
 
   const prevVerdictRef = useRef('safe');
   const simTimerRef = useRef(null);
+  const voiceEnabledRef = useRef(voiceEnabled);
+  const langRef = useRef(lang);
+  voiceEnabledRef.current = voiceEnabled;
+  langRef.current = lang;
 
   const [trustedContact, setTrustedContact] = useState(() => {
     try {
@@ -175,7 +179,7 @@ export default function App() {
         setBackendStatus((prev) => ({ ...prev, state: 'online' }));
         if (result.verdict === 'danger' && prevVerdictRef.current !== 'danger') {
           setAlertDismissed(false);
-          playDangerAlert(voiceEnabled, lang);
+          playDangerAlert(voiceEnabledRef.current, langRef.current);
         }
         prevVerdictRef.current = result.verdict;
       } catch (err) {
@@ -185,7 +189,7 @@ export default function App() {
           setAnalysis(offlineResult);
           if (offlineResult.verdict === 'danger' && prevVerdictRef.current !== 'danger') {
             setAlertDismissed(false);
-            playDangerAlert(voiceEnabled, lang);
+            playDangerAlert(voiceEnabledRef.current, langRef.current);
           }
           prevVerdictRef.current = offlineResult.verdict;
         }
@@ -198,7 +202,7 @@ export default function App() {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [activeTranscript, voiceEnabled, lang]);
+  }, [activeTranscript]);
 
   useEffect(() => {
     return () => {

@@ -35,10 +35,17 @@ export default function WarrantCheckCard() {
       });
       const response = await analyzeDocumentImage(dataUrl, file.type || 'image/jpeg');
       setResult(response);
-    } catch {
-      setErrorMsg(
-        'Could not scan image right now. Remember: Police, CBI, and Courts NEVER send arrest orders on WhatsApp.'
-      );
+    } catch (err) {
+      const msg = String(err?.message || '');
+      if (msg.includes('429')) {
+        setErrorMsg('Too many scans right now. Please wait a few seconds and try again.');
+      } else if (msg.includes('400')) {
+        setErrorMsg('Please upload a valid PNG, JPEG, or WebP screenshot image.');
+      } else {
+        setErrorMsg(
+          'Could not scan image right now. Remember: Police, CBI, and Courts NEVER send arrest orders on WhatsApp.'
+        );
+      }
     } finally {
       setScanning(false);
     }

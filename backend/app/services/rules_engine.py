@@ -63,8 +63,8 @@ STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
         re.compile(r"(?:डिजिटल\s*अरेस्ट|गिरफ्तारी\s*वारंट|खाता\s*(?:बंद|सीज़|फ्रीज)|जेल\s*जाना)"),
     ],
     "isolation": [
-        re.compile(r"\b(?:do\s*not|don'?t|never)\s*(?:tell|inform|call|talk\s*to|share\s*with)\s*(?:anyone|anybody|your\s*family|wife|husband|son|daughter|relatives|friends)\b", re.I),
-        re.compile(r"\b(?:kisi\s*ko\s*(?:mat|na)\s*bata(?:na|o|iye)|ghar\s*(?:par|walon\s*ko)\s*mat\s*batana)\b", re.I),
+        re.compile(r"\b(?:do\s*not|don'?t|never)\s*(?:tell|inform|call|talk\s*to|share\s*with)\s*(?:anyone|anybody|your\s*family|wife|husband|son|daughter|relatives|friends)(?!\s*(?:your\s+|the\s+)?(?:otp|pin|password|cvv)\b)\b", re.I),
+        re.compile(r"(?<!otp\s)(?<!pin\s)\b(?:kisi\s*ko\s*(?:mat|na)\s*bata(?:na|o|iye)|ghar\s*(?:par|walon\s*ko)\s*mat\s*batana)(?!\s*(?:otp|pin)\b)\b", re.I),
         re.compile(r"\b(?:do\s*not|don'?t)\s*(?:hang\s*up|disconnect|cut\s*the\s*call|leave\s*the\s*call)\b", re.I),
         re.compile(r"\b(?:call\s*(?:mat|na)\s*(?:kaatna|disconnect\s*karna)|phone\s*mat\s*kaatna)\b", re.I),
         re.compile(r"\b(?:stay\s*on\s*(?:the\s*)?(?:call|video\s*call|skype|whatsapp)|keep\s*(?:your\s*)?camera\s*on|video\s*call\s*par\s*raho)\b", re.I),
@@ -181,6 +181,23 @@ def compute_pressure_and_verdict(
     return score, verdict
 
 
+NEGATION_PREFIX_RE = re.compile(r"\b(?:do\s*not|don'?t|never)\b", re.I)
+OTP_PHRASE_RE = re.compile(r"\botp\b", re.I)
+
+
+def _is_negated_otp_match(transcript: str, match_start: int, phrase: str) -> bool:
+    """Ignore OTP phrases inside safety warnings like 'do not tell anyone or share OTP'."""
+    if not OTP_PHRASE_RE.search(phrase):
+        return False
+    clause_start = max(
+        transcript.rfind(".", 0, match_start),
+        transcript.rfind("!", 0, match_start),
+        transcript.rfind("?", 0, match_start),
+    ) + 1
+    preceding_clause = transcript[max(clause_start, match_start - 70):match_start]
+    return bool(NEGATION_PREFIX_RE.search(preceding_clause))
+
+
 def run_rules_engine(transcript: str) -> RulesResult:
     """Scan transcript deterministically for 5 scam stages, trained lexicon, and genuine guard."""
     stages: dict[StageId, bool] = {
@@ -199,6 +216,8 @@ def run_rules_engine(transcript: str) -> RulesResult:
         for pattern in patterns:
             for match in pattern.finditer(transcript):
                 phrase = match.group(0).strip()
+                if stage_id == "payment" and _is_negated_otp_match(transcript, match.start(), phrase):
+                    continue
                 if phrase and phrase.lower() not in seen_lower:
                     seen_lower.add(phrase.lower())
                     matched.append(phrase)

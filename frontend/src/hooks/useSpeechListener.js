@@ -111,6 +111,16 @@ export function useSpeechListener(lang = 'en-IN') {
   }, []);
 
   useEffect(() => {
+    if (shouldListenRef.current && recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+      } catch {
+        // onend will restart with the updated langRef.current
+      }
+    }
+  }, [lang]);
+
+  useEffect(() => {
     return () => {
       shouldListenRef.current = false;
       if (recognitionRef.current) {

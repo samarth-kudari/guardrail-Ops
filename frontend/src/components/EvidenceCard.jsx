@@ -10,7 +10,9 @@ function HighlightedTranscript({ text, phrases }) {
     return <span>{text}</span>;
   }
 
-  const valid = phrases.filter((p) => p && p.trim().length >= 3);
+  const valid = [...phrases]
+    .filter((p) => p && p.trim().length >= 3)
+    .sort((a, b) => b.length - a.length);
   if (valid.length === 0) {
     return <span>{text}</span>;
   }

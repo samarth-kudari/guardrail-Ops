@@ -55,11 +55,17 @@ class HoldOnDetectionTests(unittest.TestCase):
         res = run_rules_engine(
             "Hello, this is a friendly reminder that your credit card bill is due. "
             "Please use our official app or visit your nearest bank branch. "
-            "Do not share your OTP with anyone."
+            "Do not tell anyone your OTP or share OTP with anyone."
         )
         self.assertEqual(res.verdict, "safe")
         self.assertEqual(res.pressure_score, 0)
         self.assertTrue(res.is_genuine_guard_triggered)
+
+        hinglish_safe = run_rules_engine(
+            "Friendly reminder: aapka credit card bill due hai, OTP kisi ko mat batana."
+        )
+        self.assertEqual(hinglish_safe.verdict, "safe")
+        self.assertTrue(hinglish_safe.is_genuine_guard_triggered)
 
     def test_quote_verifier_blocks_fabricated_evidence(self) -> None:
         transcript = "This is CBI Cyber Cell. Do not tell your family."
