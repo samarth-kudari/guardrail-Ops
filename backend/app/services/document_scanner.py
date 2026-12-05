@@ -1,14 +1,40 @@
 """Multimodal AI scanner for forged WhatsApp arrest warrants and court orders."""
 
+import base64
+import binascii
 import json
 import logging
 import re
 import httpx
+from fastapi import HTTPException
 
 from app.config import Settings
 from app.schemas import DocumentAnalyzeResponse, VerdictLevel
 
 logger = logging.getLogger(__name__)
+MAX_DECODED_IMAGE_BYTES = 5 * 1024 * 1024  # 5 MB hard cap
+
+
+def validate_image_payload(image_base64: str, mime_type: str) -> tuple[str, str]:
+    """Verify strict base64 encoding, size cap, and real image magic bytes."""
+    clean_b64 = image_base64.split(",", 1)[-1].strip()
+    try:
+        raw = base64.b64decode(clean_b64, validate=True)
+    except (binascii.Error, ValueError) as exc:
+        raise HTTPException(status_code=400, detail="Invalid base64 image payload.") from exc
+
+    if len(raw) > MAX_DECODED_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="Image exceeds 5 MB limit.")
+
+    is_png = raw.startswith(b"\x89PNG\r\n\x1a\n")
+    is_jpeg = raw.startswith(b"\xff\xd8\xff")
+    is_webp = len(raw) >= 12 and raw[:4] == b"RIFF" and raw[8:12] == b"WEBP"
+
+    if not (is_png or is_jpeg or is_webp):
+        raise HTTPException(status_code=400, detail="Unsupported or spoofed image format.")
+
+    detected_mime = "image/png" if is_png else "image/webp" if is_webp else "image/jpeg"
+    return clean_b64, detected_mime
 
 DOC_SYSTEM_PROMPT = """You are Hold On, an anti-scam document inspector protecting users in India.
 Users receive forged "Supreme Court", "CBI", "ED", "NCB", or "RBI" arrest/freeze orders on WhatsApp during digital arrest scams.
@@ -130,9 +156,7 @@ async def analyze_warrant_image(
     image_base64: str, mime_type: str, settings: Settings
 ) -> DocumentAnalyzeResponse:
     """Scan uploaded document screenshot via Gemini Vision with Groq Vision fallback."""
-    # Strip optional data URL prefix if client included it
-    clean_b64 = image_base64.split(",", 1)[-1].strip()
-    norm_mime = "image/jpeg" if mime_type == "image/jpg" else mime_type
+    clean_b64, norm_mime = validate_image_payload(image_base64, mime_type)
 
     has_gemini = bool(settings.gemini_api_key and not settings.gemini_api_key.startswith("your_"))
     has_groq = bool(settings.groq_api_key and not settings.groq_api_key.startswith("your_"))

@@ -9,10 +9,17 @@ export default function TrustedContactCard({ contact, onSave }) {
   const [editing, setEditing] = useState(!contact.name && !contact.phone);
   const [name, setName] = useState(contact.name);
   const [phone, setPhone] = useState(contact.phone);
+  const [formError, setFormError] = useState('');
 
   function handleSubmit(e) {
     e.preventDefault();
-    onSave({ name: name.trim(), phone: phone.trim() });
+    const digitsOnly = phone.replace(/\D/g, '');
+    if (phone.trim() && (digitsOnly.length < 7 || digitsOnly.length > 15)) {
+      setFormError('Please enter a valid 10–12 digit WhatsApp number (e.g., 919876543210).');
+      return;
+    }
+    setFormError('');
+    onSave({ name: name.trim().slice(0, 40), phone: digitsOnly });
     setEditing(false);
   }
 
@@ -70,6 +77,7 @@ export default function TrustedContactCard({ contact, onSave }) {
             <input
               id="contact-name"
               type="text"
+              maxLength={40}
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Rohan"
@@ -83,12 +91,16 @@ export default function TrustedContactCard({ contact, onSave }) {
             <input
               id="contact-phone"
               type="tel"
+              maxLength={18}
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="e.g., 919876543210"
               className="w-full rounded-xl border-2 border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-900"
             />
           </div>
+          {formError && (
+            <p className="sm:col-span-2 text-xs font-bold text-red-700">{formError}</p>
+          )}
           <div className="sm:col-span-2 flex justify-end">
             <button
               type="submit"

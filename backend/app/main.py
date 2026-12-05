@@ -1,9 +1,12 @@
 """FastAPI entrypoint for Hold On — Live Scam-Call Co-Pilot."""
 
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import get_settings
+from app.middleware.security import SecurityMiddleware
 from app.schemas import (
     AnalyzeRequest,
     AnalyzeResponse,
@@ -13,21 +16,42 @@ from app.schemas import (
 from app.services.analyzer import analyze_call_transcript
 from app.services.document_scanner import analyze_warrant_image
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
+is_prod = settings.environment.lower() == "production"
 
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description="Real-time two-tier scam call detection and panic-proof intervention API.",
+    docs_url=None if is_prod else "/docs",
+    redoc_url=None if is_prod else "/redoc",
+    openapi_url=None if is_prod else "/openapi.json",
+)
+
+app.add_middleware(
+    SecurityMiddleware,
+    analyze_rpm=settings.rate_limit_analyze_rpm,
+    document_rpm=settings.rate_limit_document_rpm,
 )
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origin_list,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "Accept"],
 )
+
+
+@app.exception_handler(Exception)
+async def safe_global_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+    """Never expose internal stack traces, paths, or secrets in error responses."""
+    logger.exception("Unhandled error on %s", request.url.path, exc_info=exc)
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "An unexpected error occurred. Please try again."},
+    )
 
 
 @app.get("/health", tags=["System"])

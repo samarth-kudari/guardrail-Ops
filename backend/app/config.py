@@ -19,7 +19,10 @@ class Settings(BaseSettings):
 
     backend_host: str = "0.0.0.0"
     backend_port: int = 8000
+    environment: str = "development"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    rate_limit_analyze_rpm: int = 60
+    rate_limit_document_rpm: int = 10
 
     model_config = SettingsConfigDict(
         env_file=(".env", "../.env"),

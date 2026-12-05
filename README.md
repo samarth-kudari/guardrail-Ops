@@ -178,6 +178,7 @@ backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
 | **False-positive guard** | `GENUINE_CALL_PATTERNS` + LLM `is_genuine_call` flag keep normal reminders Green. |
 | **No DB / no auth / no paid infra** | Stateless FastAPI + `localStorage` contact + free-tier APIs & browser Web Speech API. |
 | **Zero hardcoded secrets** | All keys loaded via `pydantic-settings` from `.env`; `.env` excluded in `.gitignore`. |
+| **Defense-in-depth app security** | Per-IP rate limiting (`429`), payload caps (`413`), strict CORS, security headers (`CSP`, `X-Frame-Options: DENY`, `nosniff`, `no-store`), image magic-byte validation, and `<untrusted_call_transcript>` prompt-injection isolation. |
 
 ---
 

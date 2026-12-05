@@ -1,11 +1,14 @@
 """Pydantic request and response models for real-time call analysis."""
 
+import re
 from typing import Literal
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 StageId = Literal["authority", "fear", "isolation", "documents", "payment"]
 VerdictLevel = Literal["safe", "caution", "danger"]
 DetectionSource = Literal["ai+rules", "rules_fallback", "rules_only"]
+
+CONTROL_CHARS_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 
 
 class AnalyzeRequest(BaseModel):
@@ -17,6 +20,15 @@ class AnalyzeRequest(BaseModel):
         max_length=15000,
         description="Live speech-to-text transcript collected during the call.",
     )
+
+    @field_validator("transcript")
+    @classmethod
+    def strip_control_chars(cls, value: str) -> str:
+        """Remove invisible control characters before rules or LLM processing."""
+        cleaned = CONTROL_CHARS_RE.sub(" ", value).strip()
+        if not cleaned:
+            raise ValueError("Transcript cannot be empty.")
+        return cleaned
 
 
 class StageDetail(BaseModel):
