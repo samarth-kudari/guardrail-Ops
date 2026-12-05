@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
  * Wraps the browser Web Speech API for continuous live call transcription.
  * Uses en-IN for Indian English accents and auto-restarts across brief silences.
  */
-export function useSpeechListener() {
+export function useSpeechListener(lang = 'en-IN') {
   const SpeechRecognition =
     typeof window !== 'undefined'
       ? window.SpeechRecognition || window.webkitSpeechRecognition
@@ -18,6 +18,8 @@ export function useSpeechListener() {
 
   const recognitionRef = useRef(null);
   const shouldListenRef = useRef(false);
+  const langRef = useRef(lang);
+  langRef.current = lang;
 
   const stopListening = useCallback(() => {
     shouldListenRef.current = false;
@@ -46,7 +48,7 @@ export function useSpeechListener() {
       const recognition = new SpeechRecognition();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = 'en-IN';
+      recognition.lang = langRef.current;
 
       recognition.onresult = (event) => {
         let nextFinal = '';

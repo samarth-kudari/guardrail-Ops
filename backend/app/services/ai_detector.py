@@ -12,7 +12,7 @@ from app.schemas import StageId
 logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """You are Hold On, an anti-scam call protector for non-technical users in India.
-Analyze the live call transcript and classify whether the caller is running a scam—especially a "digital arrest" or hook-stage extortion scam.
+Analyze the live call transcript (which may be in English, Hindi, or Hinglish) and classify whether the caller is running a scam—especially a "digital arrest", fake courier/customs, or bank KYC/AnyDesk extortion scam.
 
 Track these 5 exact stages (true only if clearly present in the transcript):
 1. "authority": Caller claims to be CBI, Police, Cyber Cell, ED, NCB, TRAI, RBI, Customs, Court, or Magistrate.

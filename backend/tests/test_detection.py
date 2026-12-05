@@ -69,6 +69,23 @@ class HoldOnDetectionTests(unittest.TestCase):
         )
         self.assertEqual(quotes, ["CBI Cyber Cell", "Do not tell your family"])
 
+    def test_hinglish_and_kyc_scam_detection(self) -> None:
+        hinglish = run_rules_engine(
+            "Mumbai Customs se bol rahe hain. Drugs parcel mila hai, arrest warrant nikla hai. "
+            "Kisi ko mat batana aur call mat kaatna, paise transfer karo RBI verification account mein."
+        )
+        self.assertEqual(hinglish.verdict, "danger")
+        self.assertTrue(hinglish.stages["isolation"])
+        self.assertTrue(hinglish.stages["payment"])
+
+        kyc = run_rules_engine(
+            "Bank KYC department calling. Your bank account will be blocked today. "
+            "Install AnyDesk immediately and share your OTP."
+        )
+        self.assertEqual(kyc.verdict, "danger")
+        self.assertTrue(kyc.stages["fear"])
+        self.assertTrue(kyc.stages["payment"])
+
     def test_analyze_endpoint_returns_valid_schema(self) -> None:
         resp = self.client.post(
             "/api/analyze",

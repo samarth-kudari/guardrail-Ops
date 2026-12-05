@@ -35,7 +35,7 @@ STAGE_WEIGHTS: dict[StageId, int] = {
     "payment": 28,
 }
 
-# Compiled regex patterns per stage (Indian digital-arrest + dataset-calibrated phone scam cues).
+# Compiled regex patterns per stage (Indian digital-arrest, Hinglish/Hindi, KYC/courier & dataset cues).
 STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
     "authority": [
         re.compile(r"\b(?:cbi|central bureau of investigation)\b", re.I),
@@ -45,44 +45,52 @@ STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
         re.compile(r"\b(?:trai|telecom\s*department|dot)\b", re.I),
         re.compile(r"\b(?:supreme\s*court|high\s*court|magistrate|judicial\s*officer)\b", re.I),
         re.compile(r"\b(?:police\s*(?:headquarters|station|officer|commissioner)|ips\s*officer|dcp|inspector)\b", re.I),
-        re.compile(r"\b(?:customs\s*(?:department|officer)|fedex|dhl\s*customs)\b", re.I),
-        re.compile(r"\b(?:rbi\s*officer|reserve\s*bank\s*officer)\b", re.I),
+        re.compile(r"\b(?:customs\s*(?:department|officer)|fedex|dhl\s*customs|mumbai\s*customs)\b", re.I),
+        re.compile(r"\b(?:rbi\s*officer|reserve\s*bank\s*officer|bank\s*kyc\s*department)\b", re.I),
         re.compile(r"\b(?:social\s*security\s*administration|windows\s*technical\s*support|microsoft\s*support|geek\s*squad)\b", re.I),
+        re.compile(r"(?:सीबीआई|पुलिस\s*अधिकारी|क्राइम\s*ब्रांच|साइबर\s*सेल|सुप्रीम\s*कोर्ट)"),
     ],
     "fear": [
         re.compile(r"\bdigital\s*arrest\b", re.I),
-        re.compile(r"\b(?:arrest\s*warrant|non[-\s]?bailable\s*warrant|warrant\s*issued)\b", re.I),
+        re.compile(r"\b(?:arrest\s*warrant|non[-\s]?bailable\s*warrant|warrant\s*(?:issued|nikla))\b", re.I),
         re.compile(r"\b(?:money\s*laundering|pmla|hawala|terror\s*funding)\b", re.I),
-        re.compile(r"\b(?:drugs|mdma|contraband|illegal\s*parcel|passport)\s*(?:found|seized|linked|in\s*your\s*name)\b", re.I),
-        re.compile(r"\b(?:fir\s*(?:registered|filed)|criminal\s*case|under\s*investigation|under\s*surveillance)\b", re.I),
-        re.compile(r"\b(?:freeze\s*all\s*your\s*(?:bank\s*)?accounts?|bank\s*account\s*(?:will\s*be\s*)?frozen|seize\s*your\s*assets)\b", re.I),
-        re.compile(r"\b(?:sim\s*(?:card\s*)?(?:will\s*be\s*)?(?:blocked|disconnected)|aadhaar\s*(?:is\s*)?(?:misused|blocked))\b", re.I),
-        re.compile(r"\b(?:go\s*to\s*jail|immediate\s*arrest|police\s*are\s*on\s*the\s*way)\b", re.I),
+        re.compile(r"\b(?:drugs|mdma|contraband|illegal\s*parcel|passport)\s*(?:found|seized|linked|in\s*your\s*name|mila\s*hai)\b", re.I),
+        re.compile(r"\b(?:fir\s*(?:registered|filed|darj)|criminal\s*case|under\s*investigation|under\s*surveillance)\b", re.I),
+        re.compile(r"\b(?:freeze\s*all\s*your\s*(?:bank\s*)?accounts?|bank\s*account\s*(?:will\s*be\s*|ho\s*jayega\s*)?(?:frozen|block(?:ed)?)|seize\s*your\s*assets)\b", re.I),
+        re.compile(r"\b(?:sim\s*(?:card\s*)?(?:will\s*be\s*)?(?:blocked|disconnected)|kyc\s*(?:expired|blocked|suspended)|aadhaar\s*(?:is\s*)?(?:misused|blocked))\b", re.I),
+        re.compile(r"\b(?:go\s*to\s*jail|immediate\s*arrest|police\s*(?:are\s*on\s*the\s*way|bhej\s*rahe|aa\s*rahi)|giraftar(?:i)?)\b", re.I),
         re.compile(r"\b(?:suspicious\s*activity|virus\s*on\s*your\s*computer|personal\s*information\s*(?:at\s*risk|compromised))\b", re.I),
+        re.compile(r"(?:डिजिटल\s*अरेस्ट|गिरफ्तारी\s*वारंट|खाता\s*(?:बंद|सीज़|फ्रीज)|जेल\s*जाना)"),
     ],
     "isolation": [
         re.compile(r"\b(?:do\s*not|don'?t|never)\s*(?:tell|inform|call|talk\s*to|share\s*with)\s*(?:anyone|anybody|your\s*family|wife|husband|son|daughter|relatives|friends)\b", re.I),
+        re.compile(r"\b(?:kisi\s*ko\s*(?:mat|na)\s*bata(?:na|o|iye)|ghar\s*(?:par|walon\s*ko)\s*mat\s*batana)\b", re.I),
         re.compile(r"\b(?:do\s*not|don'?t)\s*(?:hang\s*up|disconnect|cut\s*the\s*call|leave\s*the\s*call)\b", re.I),
-        re.compile(r"\b(?:stay\s*on\s*(?:the\s*)?(?:call|video\s*call|skype|whatsapp)|keep\s*(?:your\s*)?camera\s*on)\b", re.I),
+        re.compile(r"\b(?:call\s*(?:mat|na)\s*(?:kaatna|disconnect\s*karna)|phone\s*mat\s*kaatna)\b", re.I),
+        re.compile(r"\b(?:stay\s*on\s*(?:the\s*)?(?:call|video\s*call|skype|whatsapp)|keep\s*(?:your\s*)?camera\s*on|video\s*call\s*par\s*raho)\b", re.I),
         re.compile(r"\b(?:secret|confidential|classified)\s*(?:investigation|case|matter|inquiry)\b", re.I),
-        re.compile(r"\b(?:lock\s*(?:the|your)\s*(?:door|room)|go\s*(?:to|inside)\s*a\s*(?:quiet|separate|private)\s*room|be\s*alone)\b", re.I),
+        re.compile(r"\b(?:lock\s*(?:the|your)\s*(?:door|room)|go\s*(?:to|inside)\s*a\s*(?:quiet|separate|private)\s*room|be\s*alone|kamre\s*mein\s*akele)\b", re.I),
         re.compile(r"\b(?:official\s*secrecy|national\s*security)\b", re.I),
+        re.compile(r"(?:किसी\s*को\s*मत\s*बता(?:ना|इए)|फोन\s*मत\s*काट(?:ना|इए)|वीडियो\s*कॉल\s*पर\s*रहो)"),
     ],
     "documents": [
         re.compile(r"\b(?:court\s*order|arrest\s*order|freeze\s*order|seizure\s*order|summons)\b", re.I),
         re.compile(r"\b(?:stamp\s*and\s*seal|official\s*seal|government\s*seal|signed\s*by\s*(?:the\s*)?(?:judge|magistrate|cbi))\b", re.I),
         re.compile(r"\b(?:sent\s*(?:you\s*)?(?:the\s*)?(?:warrant|notice|order|id\s*card|badge)\s*(?:on\s*)?(?:whatsapp|pdf|video)?)\b", re.I),
-        re.compile(r"\b(?:send|show|verify)\s*(?:your\s*)?(?:aadhaar|pan\s*card|bank\s*statement|passbook|social\s*security\s*number)\b", re.I),
+        re.compile(r"\b(?:send|show|verify)\s*(?:your\s*)?(?:aadhaar|pan\s*card|bank\s*statement|passbook|social\s*security\s*number|kyc\s*details)\b", re.I),
         re.compile(r"\b(?:rbi\s*(?:clearance|verification)\s*(?:letter|certificate)|badge\s*number)\b", re.I),
+        re.compile(r"(?:अरेस्ट\s*ऑर्डर|कोर्ट\s*ऑर्डर|आधार\s*(?:भेजो|दिखाओ))"),
     ],
     "payment": [
         re.compile(r"\b(?:transfer|send|deposit|pay|remit)\s*(?:the\s*)?(?:money|amount|funds|balance|cash)\b", re.I),
+        re.compile(r"\b(?:paise\s*(?:transfer|bhejo|jama)\s*(?:karo|kijiye)?|turant\s*bhejo)\b", re.I),
         re.compile(r"\b(?:verification\s*account|safe\s*account|rbi\s*(?:escrow|account|verification)|government\s*account|secret\s*account)\b", re.I),
         re.compile(r"\b(?:refundable\s*(?:security\s*)?deposit|security\s*deposit|bail\s*amount|clearance\s*fee|processing\s*fee)\b", re.I),
         re.compile(r"\b(?:rtgs|neft|imps|upi|wire\s*transfer|gift\s*card)\b", re.I),
         re.compile(r"\b(?:break\s*(?:your\s*)?(?:fd|fixed\s*deposit)|liquidate|empty\s*(?:your\s*)?account|clear\s*your\s*name)\b", re.I),
         re.compile(r"(?<!not\s)(?<!never\s)\b(?:share|tell\s*me|give\s*me|send)\s*(?:your\s*|the\s*)?otp\b", re.I),
-        re.compile(r"\b(?:install\s*(?:anydesk|teamviewer|quicksupport)|remote\s*access)\b", re.I),
+        re.compile(r"\b(?:otp\s*(?:batao|bataiye|bhejo)|install\s*(?:anydesk|teamviewer|quicksupport|rustdesk)|remote\s*access|screen\s*share)\b", re.I),
+        re.compile(r"(?:पैसे\s*(?:भेजें|ट्रांसफर)|ओटीपी\s*बता(?:एं|ओ))"),
     ],
 }
 
