@@ -52,3 +52,20 @@ export async function analyzeDocumentImage(imageBase64, mimeType) {
 
   return response.json();
 }
+
+export async function analyzeSmsMessage(message) {
+  const response = await fetch(`${API_BASE_URL}/api/analyze-sms`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify({ message }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`SMS scan failed with status ${response.status}`);
+  }
+
+  return response.json();
+}

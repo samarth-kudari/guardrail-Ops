@@ -79,8 +79,9 @@ class SecurityMiddleware(BaseHTTPMiddleware):
                 return JSONResponse({"detail": "Request payload too large."}, status_code=413)
 
         # 2. Enforce per-IP sliding-window rate limits on AI/detection endpoints
-        if request.method == "POST" and path == "/api/analyze":
-            allowed, retry = rate_limiter.is_allowed(client_ip, "analyze", self.analyze_rpm, 60)
+        if request.method == "POST" and path in ("/api/analyze", "/api/analyze-sms"):
+            bucket = "analyze" if path == "/api/analyze" else "analyze_sms"
+            allowed, retry = rate_limiter.is_allowed(client_ip, bucket, self.analyze_rpm, 60)
             if not allowed:
                 return JSONResponse(
                     {"detail": "Too many requests. Please wait a moment."},

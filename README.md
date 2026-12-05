@@ -41,7 +41,7 @@ Hold On intervenes **during the call** by judging the **script**, not the voice�
 - **Panic-Proof UI (Anti-Engineer Design):** Zero login, zero complex dashboards, `72px` primary listen button, high-contrast Green / Amber / Red verdicts, and a **1-tap multilingual switch (`English` / `हिंदी` / `मराठी` / `தமிழ்`)** built for elderly parents and stressed users.
 - **5-Stage Scam Anatomy Tracker & Pressure Meter:** Tracks the fixed escalation curve:
   `Authority → Fear → Isolation → Fake Documents → Payment Redirection`, applying extra risk weight when **Isolation + Payment** appear together across English, Hindi, and Hinglish scripts.
-- **Multimodal Fake Warrant / Court Order Scanner (`POST /api/analyze-document`):** Uses Gemini Vision (with Groq Vision fallback) to inspect forged CBI/ED/Court arrest orders sent on WhatsApp.
+- **Multimodal Fake Warrant & SMS/Link Scanner (`POST /api/analyze-document`, `POST /api/analyze-sms`):** Uses Gemini Vision (with Groq Vision fallback) to inspect forged CBI/ED/Court images, plus a two-tier SMS & phishing-link scanner that flags shortened URLs, lookalike bank/KYC domains, `.apk` lures, and electricity/challan scams.
 - **Breaks Psychological Isolation & Aids 1930 Reporting:** Pre-configured trusted family contact in `localStorage` powers an instant WhatsApp SOS button, **Send to Parents** WhatsApp share, calm **"what to say before hanging up"** shield script, and **1-tap Copy 1930 Police Report**.
 - **False-Positive Guard:** Keeps legitimate bank EMI reminders, delivery confirmations, and calls saying *"do not share your OTP"* safely Green.
 - **Graceful Degradation Everywhere:** Gemini → Groq failover → Offline Rules Engine → Browser Emergency Guard (`localSafetyFallback.js`).
@@ -135,6 +135,7 @@ backend\.venv\Scripts\python.exe -m unittest discover -s backend\tests -v
 | `GET /health` | Returns backend status, active AI provider, and Rules Tier readiness. |
 | `POST /api/analyze` | Runs Tier 1 offline rules + calibrated lexicon and Tier 2 Gemini/Groq LLM stage detection. |
 | `POST /api/analyze-document` | Runs multimodal Gemini Vision (with Groq Vision fallback) on uploaded warrant/court-order images. |
+| `POST /api/analyze-sms` | Scans suspicious SMS/WhatsApp messages and embedded links for lookalike domains, `.apk` downloads, and phishing lures. |
 
 ```text
 ├── .github/workflows/ci.yml             # Automated backend unittest + frontend Vite build CI

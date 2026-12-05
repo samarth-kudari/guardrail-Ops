@@ -121,6 +121,32 @@ class HoldOnDetectionTests(unittest.TestCase):
         self.assertIn(data["verdict"], ("safe", "caution", "danger"))
         self.assertTrue(len(data["explanation"]) > 10)
 
+    def test_sms_and_link_phishing_vs_safe(self) -> None:
+        scam_sms = self.client.post(
+            "/api/analyze-sms",
+            json={
+                "message": (
+                    "Dear customer, your SBI YONO account will be blocked today. "
+                    "Update KYC immediately at http://sbi-kyc-verify.xyz/login or download rto-challan.apk"
+                )
+            },
+        )
+        self.assertEqual(scam_sms.status_code, 200)
+        scam_data = scam_sms.json()
+        self.assertEqual(scam_data["verdict"], "danger")
+        self.assertGreaterEqual(scam_data["risk_score"], 60)
+        self.assertTrue(len(scam_data["urls_found"]) >= 1)
+
+        safe_sms = self.client.post(
+            "/api/analyze-sms",
+            json={
+                "message": "Your OTP for HDFC Bank txn is 482910. Do not share this OTP with anyone."
+            },
+        )
+        self.assertEqual(safe_sms.status_code, 200)
+        self.assertEqual(safe_sms.json()["verdict"], "safe")
+        self.assertEqual(safe_sms.json()["risk_score"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

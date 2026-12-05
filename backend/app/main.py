@@ -12,9 +12,12 @@ from app.schemas import (
     AnalyzeResponse,
     DocumentAnalyzeRequest,
     DocumentAnalyzeResponse,
+    SmsAnalyzeRequest,
+    SmsAnalyzeResponse,
 )
 from app.services.analyzer import analyze_call_transcript
 from app.services.document_scanner import analyze_warrant_image
+from app.services.sms_scanner import analyze_sms_message
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
@@ -77,3 +80,9 @@ async def analyze_transcript(payload: AnalyzeRequest) -> AnalyzeResponse:
 async def analyze_document(payload: DocumentAnalyzeRequest) -> DocumentAnalyzeResponse:
     """Scan a suspicious WhatsApp warrant or court-order image with multimodal AI."""
     return await analyze_warrant_image(payload.image_base64, payload.mime_type, settings)
+
+
+@app.post("/api/analyze-sms", response_model=SmsAnalyzeResponse, tags=["Detection"])
+async def analyze_sms(payload: SmsAnalyzeRequest) -> SmsAnalyzeResponse:
+    """Analyze a suspicious SMS, WhatsApp text, or phishing link."""
+    return await analyze_sms_message(payload.message, settings)

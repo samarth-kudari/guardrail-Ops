@@ -76,3 +76,29 @@ class DocumentAnalyzeResponse(BaseModel):
     explanation: str
     red_flags: list[str] = Field(default_factory=list)
     detection_source: str
+
+
+class SmsAnalyzeRequest(BaseModel):
+    """Incoming SMS, WhatsApp text, or suspicious URL payload."""
+
+    message: str = Field(..., min_length=2, max_length=4000)
+
+    @field_validator("message")
+    @classmethod
+    def sanitize_message(cls, value: str) -> str:
+        cleaned = CONTROL_CHARS_RE.sub(" ", value).strip()
+        if len(cleaned) < 2:
+            raise ValueError("Message cannot be empty.")
+        return cleaned
+
+
+class SmsAnalyzeResponse(BaseModel):
+    """Structured phishing/scam verdict for an SMS message or URL."""
+
+    verdict: VerdictLevel
+    risk_score: int = Field(..., ge=0, le=100)
+    headline: str
+    explanation: str
+    red_flags: list[str] = Field(default_factory=list)
+    urls_found: list[str] = Field(default_factory=list)
+    detection_source: str
