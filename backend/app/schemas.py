@@ -41,3 +41,9 @@ class AnalyzeResponse(BaseModel):
     detection_source: DetectionSource
     ai_provider_used: str | None = None
     is_genuine_guard_triggered: bool = False
+    dataset_scam_score: int | None = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description="Calibrated score (0-100) from the trained scam-dialogue lexicon.",
+    )

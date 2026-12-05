@@ -1,8 +1,23 @@
-"""Tier 1: Instant, offline rules engine matching the 5-stage digital arrest script."""
+"""Tier 1: Instant offline rules + dataset-trained lexicon scorer."""
 
+import json
+import math
 import re
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
+
 from app.schemas import StageDetail, StageId, VerdictLevel
+
+LEXICON_PATH = Path(__file__).resolve().parents[1] / "data" / "trained_lexicon.json"
+SPEAKER_PREFIX_RE = re.compile(r"\b(?:caller|receiver|innocent|suspect)\s*:\s*", re.I)
+TOKEN_RE = re.compile(r"[a-z]{2,}(?:'[a-z]+)?")
+STOPWORDS = {
+    "the", "and", "you", "your", "that", "this", "for", "are", "with", "have",
+    "can", "just", "was", "not", "but", "what", "from", "all", "they", "will",
+    "yes", "yeah", "okay", "hello", "hi", "thank", "thanks", "please", "sir",
+    "maam", "there", "here", "about", "how", "who", "its", "it's", "i'm", "we're",
+}
 
 STAGE_LABELS: dict[StageId, str] = {
     "authority": "Fake Police / CBI",
@@ -20,7 +35,7 @@ STAGE_WEIGHTS: dict[StageId, int] = {
     "payment": 28,
 }
 
-# Compiled regex patterns per stage — returns exact verbatim substring via match.group(0).
+# Compiled regex patterns per stage (Indian digital-arrest + dataset-calibrated phone scam cues).
 STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
     "authority": [
         re.compile(r"\b(?:cbi|central bureau of investigation)\b", re.I),
@@ -32,6 +47,7 @@ STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
         re.compile(r"\b(?:police\s*(?:headquarters|station|officer|commissioner)|ips\s*officer|dcp|inspector)\b", re.I),
         re.compile(r"\b(?:customs\s*(?:department|officer)|fedex|dhl\s*customs)\b", re.I),
         re.compile(r"\b(?:rbi\s*officer|reserve\s*bank\s*officer)\b", re.I),
+        re.compile(r"\b(?:social\s*security\s*administration|windows\s*technical\s*support|microsoft\s*support|geek\s*squad)\b", re.I),
     ],
     "fear": [
         re.compile(r"\bdigital\s*arrest\b", re.I),
@@ -42,6 +58,7 @@ STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
         re.compile(r"\b(?:freeze\s*all\s*your\s*(?:bank\s*)?accounts?|bank\s*account\s*(?:will\s*be\s*)?frozen|seize\s*your\s*assets)\b", re.I),
         re.compile(r"\b(?:sim\s*(?:card\s*)?(?:will\s*be\s*)?(?:blocked|disconnected)|aadhaar\s*(?:is\s*)?(?:misused|blocked))\b", re.I),
         re.compile(r"\b(?:go\s*to\s*jail|immediate\s*arrest|police\s*are\s*on\s*the\s*way)\b", re.I),
+        re.compile(r"\b(?:suspicious\s*activity|virus\s*on\s*your\s*computer|personal\s*information\s*(?:at\s*risk|compromised))\b", re.I),
     ],
     "isolation": [
         re.compile(r"\b(?:do\s*not|don'?t|never)\s*(?:tell|inform|call|talk\s*to|share\s*with)\s*(?:anyone|anybody|your\s*family|wife|husband|son|daughter|relatives|friends)\b", re.I),
@@ -55,17 +72,17 @@ STAGE_PATTERNS: dict[StageId, list[re.Pattern[str]]] = {
         re.compile(r"\b(?:court\s*order|arrest\s*order|freeze\s*order|seizure\s*order|summons)\b", re.I),
         re.compile(r"\b(?:stamp\s*and\s*seal|official\s*seal|government\s*seal|signed\s*by\s*(?:the\s*)?(?:judge|magistrate|cbi))\b", re.I),
         re.compile(r"\b(?:sent\s*(?:you\s*)?(?:the\s*)?(?:warrant|notice|order|id\s*card|badge)\s*(?:on\s*)?(?:whatsapp|pdf|video)?)\b", re.I),
-        re.compile(r"\b(?:send|show)\s*(?:your\s*)?(?:aadhaar|pan\s*card|bank\s*statement|passbook)\b", re.I),
-        re.compile(r"\b(?:rbi\s*(?:clearance|verification)\s*(?:letter|certificate))\b", re.I),
+        re.compile(r"\b(?:send|show|verify)\s*(?:your\s*)?(?:aadhaar|pan\s*card|bank\s*statement|passbook|social\s*security\s*number)\b", re.I),
+        re.compile(r"\b(?:rbi\s*(?:clearance|verification)\s*(?:letter|certificate)|badge\s*number)\b", re.I),
     ],
     "payment": [
         re.compile(r"\b(?:transfer|send|deposit|pay|remit)\s*(?:the\s*)?(?:money|amount|funds|balance|cash)\b", re.I),
         re.compile(r"\b(?:verification\s*account|safe\s*account|rbi\s*(?:escrow|account|verification)|government\s*account|secret\s*account)\b", re.I),
-        re.compile(r"\b(?:refundable\s*(?:security\s*)?deposit|security\s*deposit|bail\s*amount|clearance\s*fee)\b", re.I),
-        re.compile(r"\b(?:rtgs|neft|imps|upi|wire\s*transfer)\b", re.I),
+        re.compile(r"\b(?:refundable\s*(?:security\s*)?deposit|security\s*deposit|bail\s*amount|clearance\s*fee|processing\s*fee)\b", re.I),
+        re.compile(r"\b(?:rtgs|neft|imps|upi|wire\s*transfer|gift\s*card)\b", re.I),
         re.compile(r"\b(?:break\s*(?:your\s*)?(?:fd|fixed\s*deposit)|liquidate|empty\s*(?:your\s*)?account|clear\s*your\s*name)\b", re.I),
         re.compile(r"(?<!not\s)(?<!never\s)\b(?:share|tell\s*me|give\s*me|send)\s*(?:your\s*|the\s*)?otp\b", re.I),
-        re.compile(r"\binstall\s*(?:anydesk|teamviewer|quicksupport)\b", re.I),
+        re.compile(r"\b(?:install\s*(?:anydesk|teamviewer|quicksupport)|remote\s*access)\b", re.I),
     ],
 }
 
@@ -74,13 +91,13 @@ GENUINE_CALL_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"\b(?:friendly\s*reminder|due\s*date|credit\s*card\s*(?:bill|statement)|emi\s*is\s*due)\b", re.I),
     re.compile(r"\b(?:visit\s*(?:your\s*)?nearest\s*(?:bank\s*)?branch|official\s*(?:app|website|customer\s*care))\b", re.I),
     re.compile(r"\b(?:we\s*never\s*ask\s*for\s*(?:your\s*)?(?:otp|pin|password)|(?:do\s*not|don'?t|never)\s*share\s*(?:your\s*)?otp(?:\s*with\s*anyone)?)\b", re.I),
-    re.compile(r"\b(?:appointment\s*(?:confirmed|reminder)|delivery\s*(?:arriving|at\s*(?:your\s*)?gate))\b", re.I),
+    re.compile(r"\b(?:appointment\s*(?:confirmed|reminder)|delivery\s*(?:arriving|at\s*(?:your\s*)?gate)|wrong\s*number)\b", re.I),
 ]
 
 
 @dataclass
 class RulesResult:
-    """Output produced by the offline rules tier."""
+    """Output produced by the offline rules + trained lexicon tier."""
 
     stages: dict[StageId, bool]
     stage_details: list[StageDetail]
@@ -88,9 +105,42 @@ class RulesResult:
     pressure_score: int
     verdict: VerdictLevel
     is_genuine_guard_triggered: bool
+    dataset_scam_score: int
 
 
-def compute_pressure_and_verdict(stages: dict[StageId, bool]) -> tuple[int, VerdictLevel]:
+@lru_cache
+def _load_lexicon() -> dict | None:
+    """Load precomputed Naive Bayes log-odds lexicon if present."""
+    if not LEXICON_PATH.exists():
+        return None
+    try:
+        return json.loads(LEXICON_PATH.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def score_trained_lexicon(transcript: str) -> int:
+    """Return 0-100 scam probability from the dataset-trained unigram/bigram lexicon."""
+    model = _load_lexicon()
+    if not model:
+        return 0
+    cleaned = SPEAKER_PREFIX_RE.sub(" ", transcript.lower())
+    words = [w for w in TOKEN_RE.findall(cleaned) if w not in STOPWORDS]
+    if len(words) < 6:
+        return 0
+    feats = words + [f"{words[i]}_{words[i + 1]}" for i in range(len(words) - 1)]
+    log_odds = model.get("log_odds", {})
+    score = float(model.get("log_prior_odds", 0.0))
+    for feat in feats:
+        score += float(log_odds.get(feat, 0.0))
+    scaled = max(-20.0, min(20.0, score / 4.0))
+    prob = 1.0 / (1.0 + math.exp(-scaled))
+    return int(round(prob * 100))
+
+
+def compute_pressure_and_verdict(
+    stages: dict[StageId, bool], dataset_scam_score: int = 0
+) -> tuple[int, VerdictLevel]:
     """Compute risk score (0-100) and verdict, boosting when isolation + payment stack."""
     score = sum(STAGE_WEIGHTS[stage_id] for stage_id, active in stages.items() if active)
     active_count = sum(1 for active in stages.values() if active)
@@ -100,6 +150,12 @@ def compute_pressure_and_verdict(stages: dict[StageId, bool]) -> tuple[int, Verd
         score += 25
     elif active_count >= 3:
         score += 15
+
+    # Gentle calibrated boost from trained lexicon on longer calls when pattern rules are partial.
+    if dataset_scam_score >= 80 and active_count >= 1:
+        score += 12
+    elif dataset_scam_score >= 85 and active_count == 0:
+        score += 30
 
     score = min(100, max(0, score))
 
@@ -118,7 +174,7 @@ def compute_pressure_and_verdict(stages: dict[StageId, bool]) -> tuple[int, Verd
 
 
 def run_rules_engine(transcript: str) -> RulesResult:
-    """Scan transcript deterministically for 5 scam stages and genuine-call guard."""
+    """Scan transcript deterministically for 5 scam stages, trained lexicon, and genuine guard."""
     stages: dict[StageId, bool] = {
         "authority": False,
         "fear": False,
@@ -150,9 +206,13 @@ def run_rules_engine(transcript: str) -> RulesResult:
             )
         )
 
+    dataset_score = score_trained_lexicon(transcript)
+
     # False-positive guard: genuine bank/delivery reminders stay green if no coercive stages fired.
     has_genuine_signal = any(p.search(transcript) for p in GENUINE_CALL_PATTERNS)
-    coercive_active = stages["fear"] or stages["isolation"] or stages["documents"] or stages["payment"]
+    coercive_active = (
+        stages["fear"] or stages["isolation"] or stages["documents"] or stages["payment"]
+    )
     genuine_guard = has_genuine_signal and not coercive_active
 
     if genuine_guard:
@@ -167,9 +227,10 @@ def run_rules_engine(transcript: str) -> RulesResult:
             pressure_score=0,
             verdict="safe",
             is_genuine_guard_triggered=True,
+            dataset_scam_score=dataset_score,
         )
 
-    score, verdict = compute_pressure_and_verdict(stages)
+    score, verdict = compute_pressure_and_verdict(stages, dataset_score)
     return RulesResult(
         stages=stages,
         stage_details=stage_details,
@@ -177,4 +238,5 @@ def run_rules_engine(transcript: str) -> RulesResult:
         pressure_score=score,
         verdict=verdict,
         is_genuine_guard_triggered=False,
+        dataset_scam_score=dataset_score,
     )

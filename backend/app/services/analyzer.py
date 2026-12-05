@@ -67,6 +67,7 @@ async def analyze_call_transcript(transcript: str, settings: Settings) -> Analyz
             detection_source="rules_only",
             ai_provider_used=None,
             is_genuine_guard_triggered=rules_res.is_genuine_guard_triggered,
+            dataset_scam_score=rules_res.dataset_scam_score,
         )
 
     ai_res = await run_ai_detector(transcript, settings)
@@ -86,6 +87,7 @@ async def analyze_call_transcript(transcript: str, settings: Settings) -> Analyz
             detection_source="rules_fallback" if settings.ai_configured else "rules_only",
             ai_provider_used=None,
             is_genuine_guard_triggered=rules_res.is_genuine_guard_triggered,
+            dataset_scam_score=rules_res.dataset_scam_score,
         )
 
     # Merge Rules + AI stages (union ensures subtle paraphrases caught by AI still escalate,
@@ -114,7 +116,7 @@ async def analyze_call_transcript(transcript: str, settings: Settings) -> Analyz
             for d in rules_res.stage_details
         ]
     else:
-        score, verdict = compute_pressure_and_verdict(merged_stages)
+        score, verdict = compute_pressure_and_verdict(merged_stages, rules_res.dataset_scam_score)
         quotes = _merge_quotes(ai_res.quoted_phrases, rules_res.quoted_phrases)
         stage_details = [
             StageDetail(
@@ -141,4 +143,5 @@ async def analyze_call_transcript(transcript: str, settings: Settings) -> Analyz
         detection_source="ai+rules",
         ai_provider_used=ai_res.provider,
         is_genuine_guard_triggered=genuine_guard,
+        dataset_scam_score=rules_res.dataset_scam_score,
     )

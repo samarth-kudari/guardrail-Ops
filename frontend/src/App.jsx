@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Volume2, Shield } from 'lucide-react';
+import { Mic, MicOff, Volume2, VolumeX, Shield } from 'lucide-react';
 import StatusBanner from './components/StatusBanner.jsx';
 import StageTracker from './components/StageTracker.jsx';
 import EvidenceCard from './components/EvidenceCard.jsx';
 import TrustedContactCard from './components/TrustedContactCard.jsx';
+import DemoBar from './components/DemoBar.jsx';
 import { analyzeTranscript, checkBackendHealth } from './services/api.js';
+import { runOfflineBrowserGuard } from './services/localSafetyFallback.js';
+import { DIGITAL_ARREST_STEPS, GENUINE_BANK_CALL } from './data/demoScenarios.js';
 import { useSpeechListener } from './hooks/useSpeechListener.js';
 
 const STORAGE_KEY = 'holdon_trusted_contact';
@@ -25,25 +28,40 @@ const INITIAL_ANALYSIS = {
   detection_source: 'rules_only',
 };
 
-function playDangerChime() {
+function playDangerAlert(voiceEnabled) {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    const ctx = new AudioCtx();
-    [880, 660, 880].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = freq;
-      gain.gain.value = 0.14;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      const start = ctx.currentTime + idx * 0.18;
-      osc.start(start);
-      osc.stop(start + 0.15);
-    });
+    if (AudioCtx) {
+      const ctx = new AudioCtx();
+      [880, 660, 880].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.value = 0.14;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        const start = ctx.currentTime + idx * 0.18;
+        osc.start(start);
+        osc.stop(start + 0.15);
+      });
+    }
   } catch {
-    // Ignore audio autoplay blocks gracefully
+    // Ignore audio autoplay restrictions cleanly
+  }
+
+  if (voiceEnabled && typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(
+        'Stop. This is a scam. Hang up now. Do not send money.'
+      );
+      utterance.rate = 0.95;
+      utterance.lang = 'en-IN';
+      window.speechSynthesis.speak(utterance);
+    } catch {
+      // Ignore speech synthesis errors cleanly
+    }
   }
 }
 
@@ -61,9 +79,13 @@ export default function App() {
   const [analysis, setAnalysis] = useState(INITIAL_ANALYSIS);
   const [alertDismissed, setAlertDismissed] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
+  const [isSimulating, setIsSimulating] = useState(false);
+  const [simStep, setSimStep] = useState(0);
   const [backendStatus, setBackendStatus] = useState({ state: 'checking', aiConfigured: false });
 
   const prevVerdictRef = useRef('safe');
+  const simTimerRef = useRef(null);
 
   const [trustedContact, setTrustedContact] = useState(() => {
     try {
@@ -108,25 +130,50 @@ export default function App() {
       try {
         const result = await analyzeTranscript(activeTranscript, controller.signal);
         setAnalysis(result);
+        setBackendStatus((prev) => ({ ...prev, state: 'online' }));
         if (result.verdict === 'danger' && prevVerdictRef.current !== 'danger') {
           setAlertDismissed(false);
-          playDangerChime();
+          playDangerAlert(voiceEnabled);
         }
         prevVerdictRef.current = result.verdict;
       } catch (err) {
         if (err.name !== 'AbortError') {
           setBackendStatus((prev) => ({ ...prev, state: 'offline' }));
+          const offlineResult = runOfflineBrowserGuard(activeTranscript);
+          setAnalysis(offlineResult);
+          if (offlineResult.verdict === 'danger' && prevVerdictRef.current !== 'danger') {
+            setAlertDismissed(false);
+            playDangerAlert(voiceEnabled);
+          }
+          prevVerdictRef.current = offlineResult.verdict;
         }
       } finally {
         setIsAnalyzing(false);
       }
-    }, 450);
+    }, 350);
 
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [activeTranscript]);
+  }, [activeTranscript, voiceEnabled]);
+
+  useEffect(() => {
+    return () => {
+      if (simTimerRef.current) clearInterval(simTimerRef.current);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, []);
+
+  function stopSimulation() {
+    if (simTimerRef.current) {
+      clearInterval(simTimerRef.current);
+      simTimerRef.current = null;
+    }
+    setIsSimulating(false);
+  }
 
   function handleSaveContact(nextContact) {
     setTrustedContact(nextContact);
@@ -138,31 +185,68 @@ export default function App() {
   }
 
   function handleResetAll() {
+    stopSimulation();
     resetTranscript();
     setManualText('');
+    setSimStep(0);
     setAnalysis(INITIAL_ANALYSIS);
     setAlertDismissed(false);
     prevVerdictRef.current = 'safe';
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
   }
 
   function handleToggleListening() {
     if (isListening) {
       stopListening();
     } else {
+      stopSimulation();
+      setManualText('');
       setAlertDismissed(false);
       startListening();
     }
+  }
+
+  function handleStartScamDemo() {
+    stopListening();
+    handleResetAll();
+    setIsSimulating(true);
+
+    let step = 1;
+    setSimStep(1);
+    setManualText(DIGITAL_ARREST_STEPS[0]);
+
+    simTimerRef.current = setInterval(() => {
+      step += 1;
+      if (step > DIGITAL_ARREST_STEPS.length) {
+        stopSimulation();
+        return;
+      }
+      setSimStep(step);
+      setManualText(DIGITAL_ARREST_STEPS.slice(0, step).join(' '));
+    }, 2000);
+  }
+
+  function handleTestGenuineCall() {
+    stopListening();
+    stopSimulation();
+    resetTranscript();
+    setAlertDismissed(false);
+    setSimStep(0);
+    prevVerdictRef.current = 'safe';
+    setManualText(GENUINE_BANK_CALL);
   }
 
   const displayedVerdict =
     analysis.verdict === 'danger' && alertDismissed ? 'caution' : analysis.verdict;
 
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="bg-slate-900 text-white px-5 py-4 shadow-sm">
-        <div className="mx-auto max-w-2xl flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-slate-100 text-slate-900 pb-8">
+      <header className="bg-slate-900 text-white px-4 sm:px-5 py-4 shadow-sm">
+        <div className="mx-auto max-w-2xl flex items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-950">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500 text-slate-950 shrink-0">
               <Shield className="h-6 w-6" aria-hidden="true" />
             </div>
             <div>
@@ -173,54 +257,71 @@ export default function App() {
             </div>
           </div>
 
-          <span
-            className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-xs font-extrabold ${
-              backendStatus.state === 'online'
-                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-            }`}
-          >
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setVoiceEnabled((v) => !v)}
+              aria-label={voiceEnabled ? 'Mute voice warning' : 'Enable voice warning'}
+              title={voiceEnabled ? 'Voice warning ON' : 'Voice warning OFF'}
+              className="inline-flex items-center gap-1.5 rounded-full bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-xs font-bold text-slate-200 border border-slate-700"
+            >
+              {voiceEnabled ? (
+                <Volume2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
+              ) : (
+                <VolumeX className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+              )}
+              <span className="hidden sm:inline">{voiceEnabled ? 'Voice On' : 'Muted'}</span>
+            </button>
+
             <span
-              className={`h-2 w-2 rounded-full ${
-                backendStatus.state === 'online' ? 'bg-emerald-400' : 'bg-amber-400'
+              className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-extrabold ${
+                backendStatus.state === 'online'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
+                  : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
               }`}
-              aria-hidden="true"
-            />
-            {backendStatus.state === 'online'
-              ? backendStatus.aiConfigured
-                ? 'AI + Rules Ready'
-                : 'Rules Ready'
-              : 'Offline'}
-          </span>
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  backendStatus.state === 'online' ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+                aria-hidden="true"
+              />
+              {backendStatus.state === 'online'
+                ? backendStatus.aiConfigured
+                  ? 'AI + Rules Ready'
+                  : 'Rules Ready'
+                : 'Offline Guard'}
+            </span>
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-2xl px-4 py-6 space-y-5">
+      <main className="mx-auto max-w-2xl px-4 py-5 space-y-5">
         {/* Primary 1-Tap Panic-Proof Control */}
-        <section className="rounded-3xl bg-white p-6 shadow-sm border-2 border-slate-200 text-center space-y-4">
+        <section className="rounded-3xl bg-white p-5 sm:p-6 shadow-sm border-2 border-slate-200 text-center space-y-3">
           <button
             type="button"
             onClick={handleToggleListening}
-            className={`w-full rounded-2xl py-6 px-6 text-2xl sm:text-3xl font-black shadow-md transition flex items-center justify-center gap-4 ${
+            className={`w-full min-h-[72px] rounded-2xl py-5 px-6 text-xl sm:text-3xl font-black shadow-md transition flex items-center justify-center gap-3 sm:gap-4 ${
               isListening
-                ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                ? 'bg-slate-900 hover:bg-slate-800 text-white ring-4 ring-emerald-400/60'
                 : 'bg-emerald-600 hover:bg-emerald-700 text-white'
             }`}
           >
             {isListening ? (
               <>
-                <MicOff className="h-9 w-9 shrink-0" aria-hidden="true" />
+                <MicOff className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" aria-hidden="true" />
                 Stop Listening
               </>
             ) : (
               <>
-                <Mic className="h-9 w-9 shrink-0" aria-hidden="true" />
+                <Mic className="h-8 w-8 sm:h-9 sm:w-9 shrink-0" aria-hidden="true" />
                 Start Listening to Call
               </>
             )}
           </button>
 
-          <p className="inline-flex items-center justify-center gap-2 text-base font-bold text-slate-700">
+          <p className="inline-flex items-center justify-center gap-2 text-sm sm:text-base font-bold text-slate-700">
             <Volume2 className="h-5 w-5 text-slate-600 shrink-0" aria-hidden="true" />
             Put your phone call on speaker so Hold On can hear it.
           </p>
@@ -242,7 +343,11 @@ export default function App() {
           trustedContact={trustedContact}
           onDismissAlert={() => {
             stopListening();
+            stopSimulation();
             setAlertDismissed(true);
+            if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+              window.speechSynthesis.cancel();
+            }
           }}
         />
 
@@ -254,6 +359,7 @@ export default function App() {
           transcript={speechTranscript}
           manualText={manualText}
           onManualTextChange={(text) => {
+            stopSimulation();
             setAlertDismissed(false);
             setManualText(text);
           }}
@@ -265,6 +371,16 @@ export default function App() {
 
         {/* Family Contact Setup */}
         <TrustedContactCard contact={trustedContact} onSave={handleSaveContact} />
+
+        {/* Cleanly Separated Live Demo Controls */}
+        <DemoBar
+          isSimulating={isSimulating}
+          simStep={simStep}
+          totalSteps={DIGITAL_ARREST_STEPS.length}
+          onStartScamDemo={handleStartScamDemo}
+          onStopDemo={stopSimulation}
+          onTestGenuineCall={handleTestGenuineCall}
+        />
       </main>
     </div>
   );
